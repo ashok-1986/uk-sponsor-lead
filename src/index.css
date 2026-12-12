@@ -1,0 +1,45 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-canvas: #e5e4e0;
+  --color-panel: #f1f0ec;
+  --color-ink: #1d1d1d;
+  --color-listing: #f4f4f4;
+  --color-yellow: #facb0e;
+  --color-pink: #f06ba8;
+  --color-blue: #78bae6;
+  --color-rule: #cdcdc9;
+  --color-orbit: #bfbebe;
+  --color-white: #ffffff;
+  --font-brand: "Instrument Serif", "Inter", Arial, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: #e5e4e0;
+}
+
+body {
+  min-width: 320px;
+  margin: 0;
+  background: #e5e4e0;
+  color: #1d1d1d;
+  font-family: "Instrument Serif", "Inter", Arial, sans-serif;
+  font-weight: 400;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+#root {
+  min-height: 100vh;
+}
