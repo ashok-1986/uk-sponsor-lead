@@ -92,12 +92,8 @@ export default function SponsorRegistrationLanding() {
             height: "120px",
             objectFit: "contain",
             pointerEvents: "auto",
-            opacity: reducedMotion ? 1 : 0,
-            transform: reducedMotion ? "none" : "translateY(-16px)",
-            transition: reducedMotion
-              ? "none"
-              : "opacity 600ms cubic-bezier(0.16, 1, 0.3, 1), transform 600ms cubic-bezier(0.16, 1, 0.3, 1)",
-            transitionDelay: "100ms",
+            ...entranceStyle,
+            transitionDelay: reducedMotion ? "0ms" : "100ms",
           }}
         />
         <a
@@ -117,12 +113,8 @@ export default function SponsorRegistrationLanding() {
             textTransform: "uppercase",
             letterSpacing: "0.08em",
             whiteSpace: "nowrap",
-            opacity: reducedMotion ? 1 : 0,
-            transform: reducedMotion ? "none" : "translateY(-16px)",
-            transition: reducedMotion
-              ? "none"
-              : "opacity 600ms cubic-bezier(0.16, 1, 0.3, 1), transform 600ms cubic-bezier(0.16, 1, 0.3, 1), background-color 200ms ease",
-            transitionDelay: "200ms",
+            ...entranceStyle,
+            transitionDelay: reducedMotion ? "0ms" : "200ms",
           }}
           onMouseEnter={(e) => {
             if (!reducedMotion) e.currentTarget.style.background = "#333"
