@@ -123,7 +123,7 @@ export default function SponsorRegistrationLanding() {
             if (!reducedMotion) e.currentTarget.style.background = "#1d1d1d"
           }}
         >
-          See your matches
+          Join early access
         </a>
       </header>
 
@@ -325,10 +325,10 @@ export default function SponsorRegistrationLanding() {
           © {new Date().getFullYear()} Alchemetryx. All rights reserved.
         </p>
         <p style={{ margin: 0, fontSize: "14px" }}>
-          <a href="#privacy" style={{ color: "#78bae6", textDecoration: "underline", marginRight: "16px" }}>
-            Privacy notice
+          <a href="/privacy" style={{ color: "#78bae6", textDecoration: "underline", marginRight: "16px" }}>
+            Privacy policy
           </a>
-          <a href="mailto:privacy@alchemetryx.com" style={{ color: "#78bae6", textDecoration: "underline" }}>
+          <a href="mailto:support@alchemetryx.com" style={{ color: "#78bae6", textDecoration: "underline" }}>
             Contact
           </a>
         </p>
