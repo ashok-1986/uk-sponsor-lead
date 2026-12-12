@@ -9,8 +9,6 @@ type FormLoadState = "loading" | "ready" | "error"
 export default function SponsorRegistrationLanding() {
   const [formLoadState, setFormLoadState] = useState<FormLoadState>("loading")
   const [reducedMotion, setReducedMotion] = useState(false)
-  const [consent, setConsent] = useState(false)
-  const [priceChoice, setPriceChoice] = useState<string>("")
 
   useEffect(() => {
     const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)")
@@ -59,13 +57,6 @@ export default function SponsorRegistrationLanding() {
     ? { opacity: 1, transform: "none" }
     : { opacity: 0, transform: "translateY(24px)" }
 
-  const priceOptions = [
-    { value: "4.99", label: "£4.99" },
-    { value: "9.99", label: "£9.99" },
-    { value: "12.99", label: "£12.99" },
-    { value: "free", label: "Nothing, I want it free" },
-  ]
-
   return (
     <div
       style={{
@@ -94,7 +85,7 @@ export default function SponsorRegistrationLanding() {
         }}
       >
         <img
-          src="/logo.png"
+          src="/logo.webp"
           alt="Alchemetryx"
           style={{
             width: "120px",
@@ -198,7 +189,7 @@ export default function SponsorRegistrationLanding() {
           </p>
         </section>
 
-        {/* Form Section - Full Bleed Card */}
+        {/* Form Section - Fillout Embed */}
         <section
           aria-labelledby="registration-heading"
           style={{
@@ -238,131 +229,6 @@ export default function SponsorRegistrationLanding() {
             >
               Tell us what you want help with. Takes 1 minute.
             </p>
-
-            {/* Step 1: What do you want help with? */}
-            <fieldset
-              style={{
-                marginBottom: "28px",
-                padding: 0,
-                border: "none",
-              }}
-            >
-              <legend style={{ fontFamily: BRAND_FONT, fontSize: "18px", fontWeight: 400, marginBottom: "12px", display: "block" }}>
-                What do you want help with?
-              </legend>
-              <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                <label style={{ display: "flex", alignItems: "center", gap: "10px", cursor: "pointer", fontSize: "18px", fontFamily: BRAND_FONT }}>
-                  <input
-                    type="radio"
-                    name="helpWith"
-                    value="part-time"
-                    style={{ width: "20px", height: "20px", accentColor: "#1d1d1d" }}
-                  />
-                  Part-time work now
-                </label>
-                <label style={{ display: "flex", alignItems: "center", gap: "10px", cursor: "pointer", fontSize: "18px", fontFamily: BRAND_FONT }}>
-                  <input
-                    type="radio"
-                    name="helpWith"
-                    value="full-time"
-                    style={{ width: "20px", height: "20px", accentColor: "#1d1d1d" }}
-                  />
-                  Full-time job after study
-                </label>
-                <label style={{ display: "flex", alignItems: "center", gap: "10px", cursor: "pointer", fontSize: "18px", fontFamily: BRAND_FONT }}>
-                  <input
-                    type="radio"
-                    name="helpWith"
-                    value="both"
-                    style={{ width: "20px", height: "20px", accentColor: "#1d1d1d" }}
-                  />
-                  Both
-                </label>
-              </div>
-            </fieldset>
-
-            {/* Step 2: Price question */}
-            <fieldset
-              style={{
-                marginBottom: "28px",
-                padding: 0,
-                border: "none",
-              }}
-            >
-              <legend style={{ fontFamily: BRAND_FONT, fontSize: "18px", fontWeight: 400, marginBottom: "8px", display: "block" }}>
-                Would you pay £16.99 one time?
-              </legend>
-              <p style={{ margin: "0 0 16px", fontSize: "16px", color: "#555", fontFamily: BRAND_FONT, lineHeight: 1.5 }}>
-                No subscription. No hidden fees. <strong>Nothing to pay today.</strong> We are asking now so we build the right thing at a fair price.
-              </p>
-              <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                {priceOptions.map((opt) => (
-                  <label
-                    key={opt.value}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "10px",
-                      cursor: "pointer",
-                      fontSize: "18px",
-                      fontFamily: BRAND_FONT,
-                      padding: "12px 16px",
-                      border: "1px solid #cdcdc9",
-                      borderRadius: "8px",
-                      background: priceChoice === opt.value ? "#e5e4e0" : "#fff",
-                      transition: "all 150ms ease",
-                    }}
-                  >
-                    <input
-                      type="radio"
-                      name="priceChoice"
-                      value={opt.value}
-                      checked={priceChoice === opt.value}
-                      onChange={() => setPriceChoice(opt.value)}
-                      style={{ width: "20px", height: "20px", accentColor: "#1d1d1d" }}
-                    />
-                    {opt.label}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-
-            {/* Consent */}
-            <fieldset
-              style={{
-                marginBottom: "28px",
-                padding: 0,
-                border: "none",
-              }}
-            >
-              <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-                <label style={{ display: "flex", alignItems: "flex-start", gap: "10px", cursor: "pointer", fontSize: "16px", fontFamily: BRAND_FONT, lineHeight: 1.5 }}>
-                  <input
-                    type="checkbox"
-                    checked={consent}
-                    onChange={(e) => setConsent(e.target.checked)}
-                    style={{ width: "20px", height: "20px", accentColor: "#1d1d1d", marginTop: "2px", flexShrink: 0 }}
-                  />
-                  <span>
-                    I agree that Alchemetryx Consulting can email me about this early access list. I can unsubscribe any time.
-                    {" "}
-                    <a
-                      href="#privacy"
-                      style={{
-                        color: "#1d1d1d",
-                        textDecoration: "underline",
-                        textUnderlineOffset: "2px",
-                      }}
-                    >
-                      Privacy notice
-                    </a>
-                  </span>
-                </label>
-                <p style={{ margin: 0, fontSize: "14px", color: "#777", fontFamily: BRAND_FONT, lineHeight: 1.5 }}>
-                  We keep your details for 90 days, then delete them. Want them deleted sooner? Email <a href="mailto:privacy@alchemetryx.com" style={{ color: "#78bae6", textDecoration: "underline" }}>privacy@alchemetryx.com</a>.
-                </p>
-              </div>
-            </fieldset>
 
             {formLoadState === "loading" && (
               <p
@@ -495,14 +361,6 @@ export default function SponsorRegistrationLanding() {
           main {
             padding-top: 180px !important;
           }
-        }
-        input[type="radio"]:focus-visible,
-        input[type="checkbox"]:focus-visible {
-          outline: 2px solid #facb0e;
-          outline-offset: 2px;
-        }
-        label:hover {
-          background: #f1f0ec !important;
         }
       `}</style>
     </div>
