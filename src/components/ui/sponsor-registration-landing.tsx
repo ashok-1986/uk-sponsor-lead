@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 const FILLOUT_SCRIPT_URL = "https://server.fillout.com/embed/v1/"
 const FILLOUT_FORM_URL = "https://form.fillout.com/t/n25Ld8GAvPus"
@@ -9,9 +9,11 @@ type FormLoadState = "loading" | "ready" | "error"
 export default function SponsorRegistrationLanding() {
   const [formLoadState, setFormLoadState] = useState<FormLoadState>("loading")
   const [reducedMotion, setReducedMotion] = useState(false)
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const animationRef = useRef<number>()
 
   useEffect(() => {
-    const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)")
+    const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce")
     setReducedMotion(mediaQuery.matches)
     const handler = (e: MediaQueryListEvent) => setReducedMotion(e.matches)
     mediaQuery.addEventListener("change", handler)
@@ -45,17 +47,130 @@ export default function SponsorRegistrationLanding() {
     }
   }, [])
 
-  const entranceStyle = reducedMotion
-    ? { opacity: 1, transform: "none", transition: "none" }
-    : {
-        opacity: 1,
-        transform: "translateY(0)",
-        transition: "opacity 600ms cubic-bezier(0.16, 1, 0.3, 1), transform 600ms cubic-bezier(0.16, 1, 0.3, 1)",
+  // Dot-matrix hands animation (simplified from Kindred prompt)
+  useEffect(() => {
+    if (reducedMotion || !canvasRef.current) return
+
+    const canvas = canvasRef.current
+    const ctx = canvas.getContext("2d")
+    if (!ctx) return
+
+    const LOOP = 20 // seconds
+    let t0 = performance.now()
+    let frame = 0
+
+    const resize = () => {
+      const dpr = Math.min(2, window.devicePixelRatio || 1)
+      canvas.width = canvas.offsetWidth * dpr
+      canvas.height = canvas.offsetHeight * dpr
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    }
+
+    const drawFrame = (t: number) => {
+      const sec = (t - t0) / 1000
+      const loopSec = sec % LOOP
+      const phase = (loopSec / LOOP) * Math.PI * 2
+
+      const w = canvas.offsetWidth
+      const h = canvas.offsetHeight
+      const dpr = Math.min(2, window.devicePixelRatio || 1)
+
+      ctx.clearRect(0, 0, w, h)
+      ctx.fillStyle = "#1d1d1d"
+
+      // Simple dot-matrix pattern - two hands reaching
+      const step = Math.max(5, w / 180)
+      const rowStep = step * 2.1
+      const cols = Math.ceil(w / step)
+      const rows = Math.ceil(h / rowStep)
+      const baseR = step * 0.45
+
+      // Hand positions
+      const reach = Math.sin(phase) * w * 0.035
+      const scale = 1 + 0.06 * Math.sin(phase + 0.9)
+      const cy = h * 0.5
+
+      for (let j = 0; j < rows; j++) {
+        const y = (j + 0.5) * rowStep
+        for (let i = 0; i < cols; i++) {
+          const x = (i + 0.5) * step
+
+          // Left hand area
+          const leftX = reach - w * 0.04
+          const rightX = w - reach + w * 0.04
+
+          // Simple hand shapes using distance fields
+          let v = 0
+
+          // Left hand (pointing right)
+          const dxL = (x - leftX) / (w * 0.25 * scale)
+          const dyL = (y - cy) / (h * 0.15 * scale)
+          const distL = Math.sqrt(dxL * dxL + dyL * dyL)
+          if (distL < 1 && x < w / 2) {
+            v = Math.max(v, 1 - distL)
+          }
+
+          // Right hand (pointing left)
+          const dxR = (x - rightX) / (w * 0.25 * scale)
+          const dyR = (y - cy) / (h * 0.15 * scale)
+          const distR = Math.sqrt(dxR * dxR + dyR * dyR)
+          if (distR < 1 && x > w / 2) {
+            v = Math.max(v, 1 - distR)
+          }
+
+          // Finger tips
+          const finger1L = Math.abs(x - (leftX + w * 0.15)) < step * 2 && Math.abs(y - cy) < step * 1.5
+          const finger2L = Math.abs(x - (leftX + w * 0.2)) < step * 2 && Math.abs(y - (cy - step * 1.5)) < step * 1.5
+          const finger3L = Math.abs(x - (leftX + w * 0.2)) < step * 2 && Math.abs(y - (cy + step * 1.5)) < step * 1.5
+
+          const finger1R = Math.abs(x - (rightX - w * 0.15)) < step * 2 && Math.abs(y - cy) < step * 1.5
+          const finger2R = Math.abs(x - (rightX - w * 0.2)) < step * 2 && Math.abs(y - (cy - step * 1.5)) < step * 1.5
+          const finger3R = Math.abs(x - (rightX - w * 0.2)) < step * 2 && Math.abs(y - (cy + step * 1.5)) < step * 1.5
+
+          if (finger1L || finger2L || finger3L || finger1R || finger2R || finger3R) {
+            v = Math.max(v, 0.8)
+          }
+
+          // Quantize to levels
+          const levels = [0, 0.25, 0.5, 0.75, 1]
+          let level = 0
+          for (const l of levels) {
+            if (v >= l - 0.12) level = l
+          }
+
+          if (level > 0) {
+            const r = step * 0.45 * (level === levels[1] ? 0.38 : level)
+            ctx.beginPath()
+            ctx.arc(x, y, r, 0, Math.PI * 2)
+            ctx.fill()
+          }
+        }
       }
 
-  const initialStyle = reducedMotion
-    ? { opacity: 1, transform: "none" }
-    : { opacity: 0, transform: "translateY(24px)" }
+      // Copy quiet zone - fade out near center text area
+      const textTop = h * 0.15
+      const textBottom = h * 0.45
+      const textLeft = w * 0.2
+      const textRight = w * 0.8
+
+      frame++
+      animationRef.current = requestAnimationFrame(drawFrame)
+    }
+
+    const handleResize = () => {
+      resize()
+      drawFrame(performance.now())
+    }
+
+    resize()
+    window.addEventListener("resize", handleResize)
+    animationRef.current = requestAnimationFrame(drawFrame)
+
+    return () => {
+      if (animationRef.current) cancelAnimationFrame(animationRef.current)
+      window.removeEventListener("resize", handleResize)
+    }
+  }, [reducedMotion])
 
   return (
     <div
@@ -69,19 +184,29 @@ export default function SponsorRegistrationLanding() {
         overflowX: "hidden",
       }}
     >
-      {/* Top Bar - Logo left, CTA right */}
-      <header
+      {/* Canvas - Dot Matrix Hands */}
+      <canvas
+        ref={canvasRef}
         style={{
           position: "fixed",
-          top: 0,
-          left: 0,
-          right: 0,
-          zIndex: 50,
+          inset: 0,
+          width: "100%",
+          height: "100%",
+          zIndex: 1,
+          pointerEvents: "none",
+        }}
+        aria-hidden="true"
+      />
+
+      {/* Nav - NOT sticky, just top padding */}
+      <nav
+        style={{
+          position: "relative",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
           padding: "24px 32px",
-          pointerEvents: "none",
+          zIndex: 10,
         }}
       >
         <img
@@ -91,9 +216,6 @@ export default function SponsorRegistrationLanding() {
             width: "120px",
             height: "120px",
             objectFit: "contain",
-            pointerEvents: "auto",
-            ...entranceStyle,
-            transitionDelay: reducedMotion ? "0ms" : "100ms",
           }}
         />
         <a
@@ -101,7 +223,6 @@ export default function SponsorRegistrationLanding() {
           target="_blank"
           rel="noreferrer"
           style={{
-            pointerEvents: "auto",
             padding: "14px 28px",
             fontSize: "16px",
             fontFamily: BRAND_FONT,
@@ -113,33 +234,27 @@ export default function SponsorRegistrationLanding() {
             textTransform: "uppercase",
             letterSpacing: "0.08em",
             whiteSpace: "nowrap",
-            ...entranceStyle,
-            transitionDelay: reducedMotion ? "0ms" : "200ms",
-            transition: reducedMotion ? "none" : "all 0.2s ease",
+            transition: "all 0.2s ease",
             boxShadow: "0 2px 8px rgba(250, 203, 14, 0.3)",
           }}
           onMouseEnter={(e) => {
-            if (!reducedMotion) {
-              e.currentTarget.style.background = "#e6b800"
-              e.currentTarget.style.boxShadow = "0 4px 16px rgba(250, 203, 14, 0.4)"
-              e.currentTarget.style.transform = "translateY(-1px)"
-            }
+            e.currentTarget.style.background = "#e6b800"
+            e.currentTarget.style.boxShadow = "0 4px 16px rgba(250, 203, 14, 0.4)"
+            e.currentTarget.style.transform = "translateY(-1px)"
           }}
           onMouseLeave={(e) => {
-            if (!reducedMotion) {
-              e.currentTarget.style.background = "#facb0e"
-              e.currentTarget.style.boxShadow = "0 2px 8px rgba(250, 203, 14, 0.3)"
-              e.currentTarget.style.transform = "translateY(0)"
-            }
+            e.currentTarget.style.background = "#facb0e"
+            e.currentTarget.style.boxShadow = "0 2px 8px rgba(250, 203, 14, 0.3)"
+            e.currentTarget.style.transform = "translateY(0)"
           }}
         >
           Join early access
         </a>
-      </header>
+      </nav>
 
       {/* Main Content */}
-      <main style={{ paddingTop: "200px", paddingBottom: "80px" }}>
-        {/* Hero Section - Full Bleed */}
+      <main style={{ paddingTop: "120px", paddingBottom: "80px", position: "relative", zIndex: 10 }}>
+        {/* Hero Section */}
         <section
           style={{
             maxWidth: "960px",
@@ -150,9 +265,6 @@ export default function SponsorRegistrationLanding() {
         >
           <p
             style={{
-              ...initialStyle,
-              ...entranceStyle,
-              display: "inline-block",
               margin: "0 0 24px",
               padding: "10px 20px",
               background: "#facb0e",
@@ -160,37 +272,31 @@ export default function SponsorRegistrationLanding() {
               fontSize: "18px",
               fontFamily: BRAND_FONT,
               fontWeight: 400,
-              transitionDelay: reducedMotion ? "0ms" : "300ms",
+              display: "inline-block",
             }}
           >
             For UK-based international students
           </p>
           <h1
             style={{
-              ...initialStyle,
-              ...entranceStyle,
               margin: "0 0 16px",
               fontFamily: BRAND_FONT,
               fontSize: "clamp(40px, 7vw, 72px)",
               fontWeight: 400,
               lineHeight: 1.05,
               letterSpacing: "-0.02em",
-              transitionDelay: reducedMotion ? "0ms" : "400ms",
             }}
           >
             Part-time now. Full-time later. One clear plan.
           </h1>
           <p
             style={{
-              ...initialStyle,
-              ...entranceStyle,
               maxWidth: "680px",
               margin: "0 auto 32px",
               fontFamily: BRAND_FONT,
               fontSize: "clamp(20px, 2.5vw, 26px)",
               lineHeight: 1.4,
               color: "#333",
-              transitionDelay: reducedMotion ? "0ms" : "500ms",
             }}
           >
             Early access. Not live yet. Nothing to pay today. We are building a simple plan
@@ -199,15 +305,12 @@ export default function SponsorRegistrationLanding() {
           </p>
         </section>
 
-        {/* Trust Line */}
+        {/* How it works - simple visual flow */}
         <section
           style={{
-            ...initialStyle,
-            ...entranceStyle,
-            maxWidth: "960px",
+            maxWidth: "720px",
             margin: "0 auto 48px",
             padding: "0 32px",
-            transitionDelay: reducedMotion ? "0ms" : "700ms",
           }}
         >
           <div
@@ -215,42 +318,49 @@ export default function SponsorRegistrationLanding() {
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              gap: "clamp(24px, 4vw, 48px)",
+              gap: "clamp(16px, 3vw, 32px)",
               flexWrap: "wrap",
-              color: "#555",
-              fontSize: "clamp(14px, 1.1vw, 16px)",
               fontFamily: BRAND_FONT,
-              lineHeight: 1.5,
+              fontSize: "clamp(16px, 1.3vw, 18px)",
+              lineHeight: 1.4,
+              color: "#333",
             }}
           >
             <span style={{ fontWeight: 500, color: "#1d1d1d" }}>
-              500+ international students joined
+              Your degree
             </span>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "clamp(16px, 2.5vw, 32px)",
-                flexWrap: "wrap",
-                opacity: 0.6,
-              }}
+            <svg
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#facb0e"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
             >
-              {/* University of Manchester */}
-              <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                <rect width="32" height="32" rx="6" fill="#1d1d1d"/>
-                <text x="50%" y="55%" dominant-baseline="middle" text-anchor="middle" font-family="Inter, sans-serif" font-weight="600" font-size="9" fill="white">UoM</text>
-              </svg>
-              {/* University of Birmingham */}
-              <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                <rect width="32" height="32" rx="6" fill="#1d1d1d"/>
-                <text x="50%" y="55%" dominant-baseline="middle" text-anchor="middle" font-family="Inter, sans-serif" font-weight="600" font-size="9" fill="white">UoB</text>
-              </svg>
-              {/* University of Glasgow */}
-              <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                <rect width="32" height="32" rx="6" fill="#1d1d1d"/>
-                <text x="50%" y="55%" dominant-baseline="middle" text-anchor="middle" font-family="Inter, sans-serif" font-weight="600" font-size="9" fill="white">UofG</text>
-              </svg>
-            </div>
+              <path d="M5 12h14M12 5l7 7-7 7" />
+            </svg>
+            <span style={{ fontWeight: 500, color: "#1d1d1d" }}>
+              Matched sponsors
+            </span>
+            <svg
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#facb0e"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M5 12h14M12 5l7 7-7 7" />
+            </svg>
+            <span style={{ fontWeight: 500, color: "#1d1d1d" }}>
+              Apply with confidence
+            </span>
           </div>
         </section>
 
@@ -265,12 +375,9 @@ export default function SponsorRegistrationLanding() {
         >
           <div
             style={{
-              ...initialStyle,
-              ...entranceStyle,
               background: "#f1f0ec",
               border: "1px solid #cdcdc9",
               padding: "clamp(24px, 5vw, 48px)",
-              transitionDelay: reducedMotion ? "0ms" : "600ms",
             }}
           >
             <h2
@@ -301,8 +408,7 @@ export default function SponsorRegistrationLanding() {
                 style={{
                   margin: "0 0 16px",
                   fontSize: "20px",
-                  opacity: reducedMotion ? 1 : 0.7,
-                  animation: reducedMotion ? "none" : "pulse 1.5s ease-in-out infinite",
+                  opacity: 0.7,
                 }}
               >
                 Loading the registration form…
@@ -400,31 +506,25 @@ export default function SponsorRegistrationLanding() {
       </footer>
 
       <style jsx>{`
-        @keyframes pulse {
-          0%, 100% { opacity: 0.7; }
-          50% { opacity: 1; }
-        }
         @media (prefers-reduced-motion: reduce) {
-          *, *::before, *::after {
-            animation-duration: 0.01ms !important;
-            animation-iteration-count: 1 !important;
-            transition-duration: 0.01ms !important;
+          canvas {
+            display: none;
           }
         }
         @media (max-width: 640px) {
-          header {
-            padding: 16px 20px !important;
+          nav {
+            padding: 16px 20px;
           }
-          header img {
+          nav img {
             width: 96px !important;
             height: 96px !important;
           }
-          header a {
+          nav a {
             padding: 12px 20px !important;
             font-size: 14px !important;
           }
           main {
-            padding-top: 180px !important;
+            padding-top: 100px !important;
           }
         }
       `}</style>
