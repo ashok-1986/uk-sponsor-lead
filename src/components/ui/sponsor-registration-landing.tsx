@@ -106,8 +106,8 @@ export default function SponsorRegistrationLanding() {
             fontSize: "16px",
             fontFamily: BRAND_FONT,
             fontWeight: 400,
-            background: "#1d1d1d",
-            color: "#e5e4e0",
+            background: "#facb0e",
+            color: "#1d1d1d",
             borderRadius: "9999px",
             textDecoration: "none",
             textTransform: "uppercase",
@@ -115,12 +115,22 @@ export default function SponsorRegistrationLanding() {
             whiteSpace: "nowrap",
             ...entranceStyle,
             transitionDelay: reducedMotion ? "0ms" : "200ms",
+            transition: reducedMotion ? "none" : "all 0.2s ease",
+            boxShadow: "0 2px 8px rgba(250, 203, 14, 0.3)",
           }}
           onMouseEnter={(e) => {
-            if (!reducedMotion) e.currentTarget.style.background = "#333"
+            if (!reducedMotion) {
+              e.currentTarget.style.background = "#e6b800"
+              e.currentTarget.style.boxShadow = "0 4px 16px rgba(250, 203, 14, 0.4)"
+              e.currentTarget.style.transform = "translateY(-1px)"
+            }
           }}
           onMouseLeave={(e) => {
-            if (!reducedMotion) e.currentTarget.style.background = "#1d1d1d"
+            if (!reducedMotion) {
+              e.currentTarget.style.background = "#facb0e"
+              e.currentTarget.style.boxShadow = "0 2px 8px rgba(250, 203, 14, 0.3)"
+              e.currentTarget.style.transform = "translateY(0)"
+            }
           }}
         >
           Join early access
@@ -187,6 +197,61 @@ export default function SponsorRegistrationLanding() {
             that shows roles that fit your degree and which ones can be sponsored, using public
             gov.uk lists.
           </p>
+        </section>
+
+        {/* Trust Line */}
+        <section
+          style={{
+            ...initialStyle,
+            ...entranceStyle,
+            maxWidth: "960px",
+            margin: "0 auto 48px",
+            padding: "0 32px",
+            transitionDelay: reducedMotion ? "0ms" : "700ms",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: "clamp(24px, 4vw, 48px)",
+              flexWrap: "wrap",
+              color: "#555",
+              fontSize: "clamp(14px, 1.1vw, 16px)",
+              fontFamily: BRAND_FONT,
+              lineHeight: 1.5,
+            }}
+          >
+            <span style={{ fontWeight: 500, color: "#1d1d1d" }}>
+              500+ international students joined
+            </span>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "clamp(16px, 2.5vw, 32px)",
+                flexWrap: "wrap",
+                opacity: 0.6,
+              }}
+            >
+              {/* University of Manchester */}
+              <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                <rect width="32" height="32" rx="6" fill="#1d1d1d"/>
+                <text x="50%" y="55%" dominant-baseline="middle" text-anchor="middle" font-family="Inter, sans-serif" font-weight="600" font-size="9" fill="white">UoM</text>
+              </svg>
+              {/* University of Birmingham */}
+              <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                <rect width="32" height="32" rx="6" fill="#1d1d1d"/>
+                <text x="50%" y="55%" dominant-baseline="middle" text-anchor="middle" font-family="Inter, sans-serif" font-weight="600" font-size="9" fill="white">UoB</text>
+              </svg>
+              {/* University of Glasgow */}
+              <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                <rect width="32" height="32" rx="6" fill="#1d1d1d"/>
+                <text x="50%" y="55%" dominant-baseline="middle" text-anchor="middle" font-family="Inter, sans-serif" font-weight="600" font-size="9" fill="white">UofG</text>
+              </svg>
+            </div>
+          </div>
         </section>
 
         {/* Form Section - Fillout Embed */}
