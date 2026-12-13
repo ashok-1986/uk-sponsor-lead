@@ -12,13 +12,13 @@ type FormLoadState = "loading" | "ready" | "error"
 export default function SponsorRegistrationLanding() {
   const [formLoadState, setFormLoadState] = useState<FormLoadState>("loading")
   const [reducedMotion, setReducedMotion] = useState(false)
+  const [sheetLoaded, setSheetLoaded] = useState(false)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const animationRef = useRef<number>()
   const sheetImgRef = useRef<HTMLImageElement>(null)
   const tileCanvasesRef = useRef<{ LA: HTMLCanvasElement; RA: HTMLCanvasElement; LB: HTMLCanvasElement; RB: HTMLCanvasElement } | null>(null)
   const fieldCanvasesRef = useRef<{ fA: HTMLCanvasElement; fB: HTMLCanvasElement } | null>(null)
   const fieldCtxRef = useRef<{ fA: CanvasRenderingContext2D; fB: CanvasRenderingContext2D } | null>(null)
-  const sheetLoadedRef = useRef(false)
 
   useEffect(() => {
     const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)")
@@ -57,7 +57,7 @@ export default function SponsorRegistrationLanding() {
 
   // Load hand sheet and slice tiles
   useEffect(() => {
-    if (sheetLoadedRef.current) return
+    if (sheetLoaded) return
     const img = new Image()
     img.crossOrigin = "anonymous"
     img.src = HAND_SHEET_URL
@@ -89,14 +89,14 @@ export default function SponsorRegistrationLanding() {
         tiles[key] = c
       })
       tileCanvasesRef.current = tiles as { LA: HTMLCanvasElement; RA: HTMLCanvasElement; LB: HTMLCanvasElement; RB: HTMLCanvasElement }
-      sheetLoadedRef.current = true
+      setSheetLoaded(true)
     }
     img.onerror = () => console.error("Failed to load hand sheet")
   }, [])
 
   // Dot-matrix hands animation (Kindred spec)
   useEffect(() => {
-    if (reducedMotion || !canvasRef.current || !sheetLoadedRef.current) return
+    if (reducedMotion || !canvasRef.current || !sheetLoaded) return
 
     const canvas = canvasRef.current
     const ctx = canvas.getContext("2d")
@@ -303,7 +303,7 @@ export default function SponsorRegistrationLanding() {
       if (animationRef.current) cancelAnimationFrame(animationRef.current)
       window.removeEventListener("resize", handleResize)
     }
-  }, [reducedMotion])
+  }, [reducedMotion, sheetLoaded])
 
   return (
     <div
