@@ -4,6 +4,9 @@ const FILLOUT_SCRIPT_URL = "https://server.fillout.com/embed/v1/"
 const FILLOUT_FORM_URL = "https://form.fillout.com/t/n25Ld8GAvPus"
 const BRAND_FONT = '"Instrument Serif", "Inter", Arial, sans-serif'
 
+// Higgsfield hand source sheet (from Kindred spec)
+const HAND_SHEET_URL = "https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261030_025250_100df7b8-31fd-4614-aa4a-c1b7d5b6b273.png&w=1600&q=85"
+
 type FormLoadState = "loading" | "ready" | "error"
 
 export default function SponsorRegistrationLanding() {
@@ -11,9 +14,14 @@ export default function SponsorRegistrationLanding() {
   const [reducedMotion, setReducedMotion] = useState(false)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const animationRef = useRef<number>()
+  const sheetImgRef = useRef<HTMLImageElement>(null)
+  const tileCanvasesRef = useRef<{ LA: HTMLCanvasElement; RA: HTMLCanvasElement; LB: HTMLCanvasElement; RB: HTMLCanvasElement } | null>(null)
+  const fieldCanvasesRef = useRef<{ fA: HTMLCanvasElement; fB: HTMLCanvasElement } | null>(null)
+  const fieldCtxRef = useRef<{ fA: CanvasRenderingContext2D; fB: CanvasRenderingContext2D } | null>(null)
+  const sheetLoadedRef = useRef(false)
 
   useEffect(() => {
-    const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce")
+    const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)")
     setReducedMotion(mediaQuery.matches)
     const handler = (e: MediaQueryListEvent) => setReducedMotion(e.matches)
     mediaQuery.addEventListener("change", handler)
@@ -47,9 +55,48 @@ export default function SponsorRegistrationLanding() {
     }
   }, [])
 
-  // Dot-matrix hands animation (simplified from Kindred prompt)
+  // Load hand sheet and slice tiles
   useEffect(() => {
-    if (reducedMotion || !canvasRef.current) return
+    if (sheetLoadedRef.current) return
+    const img = new Image()
+    img.crossOrigin = "anonymous"
+    img.src = HAND_SHEET_URL
+    img.onload = () => {
+      sheetImgRef.current = img
+      // Slice into 4 tiles (LA, RA, LB, RB) at 420px wide each
+      const sheetW = img.naturalWidth
+      const sheetH = img.naturalHeight
+      const tileW = 420
+      const aspect = (0.40 * 1520) / (0.47 * 2688)
+      const tileH = Math.round(tileW * aspect)
+
+      const positions = [
+        { key: "LA", sx: 0, sy: Math.round(0.06 * sheetH) },
+        { key: "RA", sx: Math.round(0.53 * sheetW), sy: Math.round(0.06 * sheetH) },
+        { key: "LB", sx: 0, sy: Math.round(0.55 * sheetH) },
+        { key: "RB", sx: Math.round(0.53 * sheetW), sy: Math.round(0.55 * sheetH) },
+      ]
+
+      const tiles: Record<string, HTMLCanvasElement> = {}
+      positions.forEach(({ key, sx, sy }) => {
+        const c = document.createElement("canvas")
+        c.width = tileW
+        c.height = tileH
+        const ctx = c.getContext("2d")!
+        ctx.imageSmoothingEnabled = true
+        ctx.imageSmoothingQuality = "high"
+        ctx.drawImage(img, sx, sy, Math.round(0.47 * sheetW), Math.round(0.40 * sheetH), 0, 0, tileW, tileH)
+        tiles[key] = c
+      })
+      tileCanvasesRef.current = tiles as { LA: HTMLCanvasElement; RA: HTMLCanvasElement; LB: HTMLCanvasElement; RB: HTMLCanvasElement }
+      sheetLoadedRef.current = true
+    }
+    img.onerror = () => console.error("Failed to load hand sheet")
+  }, [])
+
+  // Dot-matrix hands animation (Kindred spec)
+  useEffect(() => {
+    if (reducedMotion || !canvasRef.current || !sheetLoadedRef.current) return
 
     const canvas = canvasRef.current
     const ctx = canvas.getContext("2d")
@@ -57,16 +104,48 @@ export default function SponsorRegistrationLanding() {
 
     const LOOP = 20 // seconds
     let t0 = performance.now()
-    let frame = 0
 
-    const resize = () => {
+    // Field canvases (fA = pose A, fB = pose B)
+    let fieldW = 0, fieldH = 0
+    const initFields = () => {
       const dpr = Math.min(2, window.devicePixelRatio || 1)
-      canvas.width = canvas.offsetWidth * dpr
-      canvas.height = canvas.offsetHeight * dpr
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      const step = Math.max(5, canvas.offsetWidth / 205)
+      const rowStep = step * 2.05
+      fieldW = Math.ceil(canvas.offsetWidth / step)
+      fieldH = Math.ceil(canvas.offsetHeight / rowStep)
+
+      const fA = document.createElement("canvas")
+      fA.width = fieldW
+      fA.height = fieldH
+      fA.willReadFrequently = true
+      const fB = document.createElement("canvas")
+      fB.width = fieldW
+      fB.height = fieldH
+      fB.willReadFrequently = true
+
+      fieldCanvasesRef.current = { fA, fB }
+      fieldCtxRef.current = { fA: fA.getContext("2d")!, fB: fB.getContext("2d")! }
+    }
+
+    const hash = (a: number, b: number) => {
+      return (Math.sin(a * 127.1 + b * 311.7) * 43758.5453) % 1
+    }
+
+    const smooth = (a: number, b: number, x: number) => {
+      const t = Math.max(0, Math.min(1, (x - a) / (b - a)))
+      return t * t * (3 - 2 * t)
+    }
+
+    const mixAt = (t: number, on: number, off: number, dur: number) => {
+      return smooth(on, on + dur, t) * (1 - smooth(off, off + dur, t))
     }
 
     const drawFrame = (t: number) => {
+      if (!fieldCanvasesRef.current || !tileCanvasesRef.current || !fieldCtxRef.current) return
+      const { fA, fB } = fieldCanvasesRef.current
+      const { fA: ctxA, fB: ctxB } = fieldCtxRef.current
+      const { LA, RA, LB, RB } = tileCanvasesRef.current
+
       const sec = (t - t0) / 1000
       const loopSec = sec % LOOP
       const phase = (loopSec / LOOP) * Math.PI * 2
@@ -75,96 +154,150 @@ export default function SponsorRegistrationLanding() {
       const h = canvas.offsetHeight
       const dpr = Math.min(2, window.devicePixelRatio || 1)
 
-      ctx.clearRect(0, 0, w, h)
-      ctx.fillStyle = "#1d1d1d"
-
-      // Simple dot-matrix pattern - two hands reaching
-      const step = Math.max(5, w / 180)
-      const rowStep = step * 2.1
+      // Grid
+      const step = Math.max(5, w / 205)
+      const rowStep = step * 2.05
       const cols = Math.ceil(w / step)
       const rows = Math.ceil(h / rowStep)
-      const baseR = step * 0.45
+      const R = step * 0.46
 
-      // Hand positions
-      const reach = Math.sin(phase) * w * 0.035
-      const scale = 1 + 0.06 * Math.sin(phase + 0.9)
-      const cy = h * 0.5
+      // Hand transforms
+      const aspect = (0.40 * 1520) / (0.47 * 2688)
+      const hw = w * 0.53
+      const hh = hw * aspect
+      const cy = h * 0.54
+      const a = phase
+      const reach = (0.035 * Math.sin(a) + 0.012 * Math.sin(2 * a + 1.3)) * w
+      const scale = 1 + 0.07 * Math.sin(a + 0.9)
+      const rot = 0.045 * Math.sin(a + 2.1)
 
+      // Clear fields
+      ctxA.fillStyle = "#fff"
+      ctxA.fillRect(0, 0, fieldW, fieldH)
+      ctxB.fillStyle = "#fff"
+      ctxB.fillRect(0, 0, fieldW, fieldH)
+
+      // Draw pose A (LA, RA) into fA
+      // Left hand
+      ctxA.save()
+      ctxA.translate((reach - w * 0.045) * fieldW / w, cy * fieldH / h)
+      ctxA.rotate(rot)
+      ctxA.scale(scale, scale)
+      ctxA.translate(-hw / 2 * fieldW / w, -hh / 2 * fieldH / h)
+      ctxA.drawImage(LA, 0, 0, hw * fieldW / w, hh * fieldH / h)
+      ctxA.restore()
+
+      // Right hand
+      ctxA.save()
+      ctxA.translate((w - hw + w * 0.045 - reach) * fieldW / w + hw * fieldW / w, cy * fieldH / h)
+      ctxA.rotate(-rot)
+      ctxA.scale(scale, scale)
+      ctxA.translate(-hw / 2 * fieldW / w, -hh / 2 * fieldH / h)
+      ctxA.drawImage(RA, 0, 0, hw * fieldW / w, hh * fieldH / h)
+      ctxA.restore()
+
+      // Draw pose B (LB, RB) into fB
+      // Left hand
+      ctxB.save()
+      ctxB.translate((reach - w * 0.045) * fieldW / w, cy * fieldH / h)
+      ctxB.rotate(rot)
+      ctxB.scale(scale, scale)
+      ctxB.translate(-hw / 2 * fieldW / w, -hh / 2 * fieldH / h)
+      ctxB.drawImage(LB, 0, 0, hw * fieldW / w, hh * fieldH / h)
+      ctxB.restore()
+
+      // Right hand
+      ctxB.save()
+      ctxB.translate((w - hw + w * 0.045 - reach) * fieldW / w + hw * fieldW / w, cy * fieldH / h)
+      ctxB.rotate(-rot)
+      ctxB.scale(scale, scale)
+      ctxB.translate(-hw / 2 * fieldW / w, -hh / 2 * fieldH / h)
+      ctxB.drawImage(RB, 0, 0, hw * fieldW / w, hh * fieldH / h)
+      ctxB.restore()
+
+      // Read field data
+      const dataA = ctxA.getImageData(0, 0, fieldW, fieldH).data
+      const dataB = ctxB.getImageData(0, 0, fieldW, fieldH).data
+
+      // Pose switches
+      const mL = mixAt(loopSec, 6.2, 14.6, 1.6)
+      const mR = mixAt(loopSec, 2.4, 10.4, 1.6)
+
+      // Clear visible canvas
+      canvas.width = w * dpr
+      canvas.height = h * dpr
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      ctx.clearRect(0, 0, w, h)
+      ctx.fillStyle = "#0d0d0d"
+
+      // Draw dots
       for (let j = 0; j < rows; j++) {
-        const y = (j + 0.5) * rowStep
+        const tick = Math.floor(loopSec * 7)
+        const rowShift = hash(j, tick) > 0.965 ? Math.round((hash(tick, j) - 0.5) * 8) : 0
+
         for (let i = 0; i < cols; i++) {
-          const x = (i + 0.5) * step
+          const x = (i + 0.5) * (w / cols)
+          const y = (j + 0.5) * (h / rows)
 
-          // Left hand area
-          const leftX = reach - w * 0.04
-          const rightX = w - reach + w * 0.04
+          // Sample from fields
+          const srcI = Math.max(0, Math.min(cols - 1, i - rowShift))
+          const srcJ = j
+          const idx = (srcJ * fieldW + srcI) * 4
 
-          // Simple hand shapes using distance fields
-          let v = 0
+          const seed = 0.55 * hash(i, j) + 0.45 * hash(j * 3.1, 7.7)
 
-          // Left hand (pointing right)
-          const dxL = (x - leftX) / (w * 0.25 * scale)
-          const dyL = (y - cy) / (h * 0.15 * scale)
-          const distL = Math.sqrt(dxL * dxL + dyL * dyL)
-          if (distL < 1 && x < w / 2) {
-            v = Math.max(v, 1 - distL)
-          }
+          // Determine which field to use
+          const isLeft = i < cols / 2
+          const m = isLeft ? mL : mR
+          const useB = seed < m
 
-          // Right hand (pointing left)
-          const dxR = (x - rightX) / (w * 0.25 * scale)
-          const dyR = (y - cy) / (h * 0.15 * scale)
-          const distR = Math.sqrt(dxR * dxR + dyR * dyR)
-          if (distR < 1 && x > w / 2) {
-            v = Math.max(v, 1 - distR)
-          }
+          const data = useB ? dataB : dataA
+          const lum = data[idx] / 255
 
-          // Finger tips
-          const finger1L = Math.abs(x - (leftX + w * 0.15)) < step * 2 && Math.abs(y - cy) < step * 1.5
-          const finger2L = Math.abs(x - (leftX + w * 0.2)) < step * 2 && Math.abs(y - (cy - step * 1.5)) < step * 1.5
-          const finger3L = Math.abs(x - (leftX + w * 0.2)) < step * 2 && Math.abs(y - (cy + step * 1.5)) < step * 1.5
+          // Luminance to dot
+          let v = Math.max(0, Math.min(1, (1 - lum - 0.16) / 0.42))
 
-          const finger1R = Math.abs(x - (rightX - w * 0.15)) < step * 2 && Math.abs(y - cy) < step * 1.5
-          const finger2R = Math.abs(x - (rightX - w * 0.2)) < step * 2 && Math.abs(y - (cy - step * 1.5)) < step * 1.5
-          const finger3R = Math.abs(x - (rightX - w * 0.2)) < step * 2 && Math.abs(y - (cy + step * 1.5)) < step * 1.5
+          // Shimmer
+          v *= 0.86 + 0.14 * Math.sin(sec * 3.2 + seed * 40)
 
-          if (finger1L || finger2L || finger3L || finger1R || finger2R || finger3R) {
-            v = Math.max(v, 0.8)
-          }
+          // Centre fade
+          const cx = Math.abs((i + 0.5) / cols - 0.5)
+          v *= smooth(0.035, 0.11, cx)
 
-          // Quantize to levels
-          const levels = [0, 0.25, 0.5, 0.75, 1]
+          // Copy quiet zone (headline area)
+          const ex = cx / 0.2
+          const ey = Math.abs((y / h) - 0.385) / 0.085
+          v *= smooth(0.85, 1.25, Math.hypot(ex, ey))
+
+          // Quantize to 5 levels
+          const levels = [0, 0.26, 0.52, 0.78, 1]
           let level = 0
           for (const l of levels) {
-            if (v >= l - 0.12) level = l
+            if (v >= l - 0.13) level = l
           }
 
           if (level > 0) {
-            const r = step * 0.45 * (level === levels[1] ? 0.38 : level)
+            const r = R * (level === levels[1] ? 0.38 : level)
             ctx.beginPath()
             ctx.arc(x, y, r, 0, Math.PI * 2)
             ctx.fill()
           }
         }
       }
-
-      // Copy quiet zone - fade out near center text area
-      const textTop = h * 0.15
-      const textBottom = h * 0.45
-      const textLeft = w * 0.2
-      const textRight = w * 0.8
-
-      frame++
-      animationRef.current = requestAnimationFrame(drawFrame)
     }
 
     const handleResize = () => {
-      resize()
+      initFields()
       drawFrame(performance.now())
     }
 
-    resize()
+    initFields()
     window.addEventListener("resize", handleResize)
-    animationRef.current = requestAnimationFrame(drawFrame)
+    const animate = (t: number) => {
+      drawFrame(t)
+      animationRef.current = requestAnimationFrame(animate)
+    }
+    animationRef.current = requestAnimationFrame(animate)
 
     return () => {
       if (animationRef.current) cancelAnimationFrame(animationRef.current)
@@ -198,7 +331,7 @@ export default function SponsorRegistrationLanding() {
         aria-hidden="true"
       />
 
-      {/* Nav - NOT sticky, just top padding */}
+      {/* Nav - NOT sticky */}
       <nav
         style={{
           position: "relative",
