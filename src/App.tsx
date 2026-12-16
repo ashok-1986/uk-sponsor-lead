@@ -29,6 +29,7 @@ export default function App() {
   useEffect(() => {
     if (path === "/privacy") return
     let active = true
+    setFormLoadState("loading")
     const script = document.createElement("script")
     script.src = FILLOUT_SCRIPT_URL
     script.async = true
