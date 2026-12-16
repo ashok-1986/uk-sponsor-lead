@@ -77,9 +77,9 @@ export default function App() {
         logo={{ src: "/logo.webp", alt: "Alchemetryx", href: "/" }}
         eyebrow="UK STUDENTS · BACHELORS & MASTERS"
         titleLines={["Your UK career,", "mapped out."]}
-        description="Studying for your Bachelor's or Master's in the UK? Request a tailored route covering part-time options while you study and visa-sponsored full-time paths after graduation."
-        primaryAction={{ label: "Request your route", href: "#register" }}
-        ctaHint="60-second intake · Unlock your degree-specific sponsor & part-time shortlist (free, no spam)"
+        description="Tell us your Bachelor's or Master's degree and when you graduate. We send you a personal plan covering part-time work during term time and full-time roles that can sponsor your visa later."
+        primaryAction={{ label: "Get my route", href: "#register" }}
+        ctaHint="Takes 60 seconds. Free, with no spam."
         tags={HERO_TAGS}
         tributaries={45}
         flowSpeed={2}
@@ -101,36 +101,36 @@ export default function App() {
               BACHELORS &amp; MASTERS · 1-MINUTE INTAKE
             </p>
             <h2 className="text-[clamp(2rem,4vw,3.25rem)] leading-[1.05] font-normal tracking-[-0.02em] text-foreground">
-              Request your tailored UK route
+              Tell us about your degree
             </h2>
             <p className="max-w-[38rem] text-base leading-relaxed font-normal text-foreground/80 sm:text-lg">
-              Leave your degree, graduation date, and target timeline. Our team will send you a custom plan for part-time work now and sponsored full-time options next.
+              Share your course, graduation year, and whether you need part-time work now or sponsored full-time roles next.
             </p>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="rounded-xl border border-border bg-muted p-4">
               <span className="inline-block bg-[#facb0e] px-2 py-0.5 text-xs font-normal text-foreground">
-                01 · SPONSOR CHECK
+                01 · SPONSOR REALITY
               </span>
               <p className="mt-2 text-sm leading-snug font-normal text-foreground/85">
-                See which UK roles around your degree actually qualify for visa sponsorship before you apply.
+                Know which UK roles around your degree qualify for a Skilled Worker visa before you spend weeks applying.
               </p>
             </div>
             <div className="rounded-xl border border-border bg-muted p-4">
               <span className="inline-block bg-[#facb0e] px-2 py-0.5 text-xs font-normal text-foreground">
-                02 · PART-TIME FIT
+                02 · TERM-TIME WORK
               </span>
               <p className="mt-2 text-sm leading-snug font-normal text-foreground/85">
-                Discover 20-hour/week roles that fit your university schedule and build relevant UK experience.
+                Find 20-hour/week part-time roles that fit your lectures and count as real UK experience.
               </p>
             </div>
             <div className="rounded-xl border border-border bg-muted p-4">
               <span className="inline-block bg-[#facb0e] px-2 py-0.5 text-xs font-normal text-foreground">
-                03 · SALARY THRESHOLD
+                03 · SALARY FLOORS
               </span>
               <p className="mt-2 text-sm leading-snug font-normal text-foreground/85">
-                Get the exact new-entrant salary floor and target employer shortlist for your graduation year.
+                Check the exact new-entrant salary threshold your full-time role needs for your graduation year.
               </p>
             </div>
           </div>
@@ -187,26 +187,26 @@ export default function App() {
           <div className="grid gap-4 md:grid-cols-3">
             <article className="rounded-xl border border-border bg-muted p-5">
               <h3 className="text-base font-normal text-foreground">
-                Who is this UK career route intake for?
+                Who is this for?
               </h3>
               <p className="mt-2 text-sm leading-relaxed font-normal text-foreground/80">
-                This intake is built for Bachelor&apos;s and Master&apos;s students studying in the UK who want a clear plan for part-time work during term time and visa-sponsored full-time roles after graduation.
+                Bachelor&apos;s and Master&apos;s students in the UK who want a clear plan for part-time work while studying and visa-sponsored full-time roles after they graduate.
               </p>
             </article>
             <article className="rounded-xl border border-border bg-muted p-5">
               <h3 className="text-base font-normal text-foreground">
-                Is Alchemetryx a job board or job portal?
+                Is this a job board?
               </h3>
               <p className="mt-2 text-sm leading-relaxed font-normal text-foreground/80">
-                No. Alchemetryx is not a job board. Instead of listing hundreds of unverified openings, we collect your degree, graduation timeline, and goals in a 1-minute intake to send you a tailored UK career and sponsorship route.
+                No. We do not list open jobs. You fill in a one-minute intake about your degree and timeline, and we send back a route built around your visa and career options.
               </p>
             </article>
             <article className="rounded-xl border border-border bg-muted p-5">
               <h3 className="text-base font-normal text-foreground">
-                What does the tailored UK route include?
+                What do I get after filling out the form?
               </h3>
               <p className="mt-2 text-sm leading-relaxed font-normal text-foreground/80">
-                Your tailored route covers degree-aligned UK roles, 20-hour/week part-time options that fit your study schedule, which full-time roles qualify for Skilled Worker visa sponsorship, and the relevant new-entrant salary thresholds.
+                You receive a breakdown of roles that fit your degree, part-time options within your 20-hour term-time limit, which full-time roles qualify for Skilled Worker sponsorship, and the salary floors that apply.
               </p>
             </article>
           </div>
