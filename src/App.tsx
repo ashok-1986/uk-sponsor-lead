@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react"
-import SponsorRegistrationLanding from "@/components/ui/sponsor-registration-landing"
+import MaxMilkinHero from "@/components/ui/maxmilkin-hero"
 import PrivacyPolicy from "@/components/ui/privacy-policy"
 
 export default function App() {
@@ -20,5 +20,5 @@ export default function App() {
     return <PrivacyPolicy />
   }
 
-  return <SponsorRegistrationLanding />
+  return <MaxMilkinHero onNavigate={navigate} />
 }
