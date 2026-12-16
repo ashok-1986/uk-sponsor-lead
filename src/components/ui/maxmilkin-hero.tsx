@@ -3,7 +3,6 @@ import * as THREE from "three"
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js"
 import gsap from "gsap"
 import { ScrollTrigger } from "gsap/ScrollTrigger"
-import barba from "@barba/core"
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -63,6 +62,7 @@ export default function MaxMilkinHero({ onNavigate }: HeroProps) {
   const [sceneReady, setSceneReady] = useState(false)
   const [initError, setInitError] = useState<string | null>(null)
   const [canvasReady, setCanvasReady] = useState(false)
+  const [isTransitioning, setIsTransitioning] = useState(false)
 
   // Three.js refs
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null)
@@ -582,91 +582,90 @@ export default function MaxMilkinHero({ onNavigate }: HeroProps) {
     }
   }, [sceneReady])
 
-  // Barba.js page transition
-  const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
+  // Nav click handler with GSAP overlay wipe transition
+  const handleNavClick = async (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
     e.preventDefault()
-    if (onNavigate) {
-      onNavigate(href)
-    } else {
-      barba.go(href)
+    if (isTransitioning) return
+    
+    setIsTransitioning(true)
+    
+    try {
+      // Wipe overlay up
+      if (transitionOverlayRef.current) {
+        await gsap.to(transitionOverlayRef.current, {
+          yPercent: 0,
+          duration: 0.8,
+          ease: "expo.inOut",
+        })
+      }
+      // Show transition text
+      if (transitionTextRef.current) {
+        await gsap.to(transitionTextRef.current, {
+          opacity: 1,
+          y: 0,
+          duration: 0.4,
+          ease: "expo.out",
+        })
+      }
+      
+      // Cleanup Three.js and ScrollTrigger before navigation
+      if (animationFrameRef.current) {
+        cancelAnimationFrame(animationFrameRef.current)
+        animationFrameRef.current = null
+      }
+      if (rendererRef.current) {
+        rendererRef.current.dispose()
+        rendererRef.current = null
+      }
+      if (sceneRef.current) {
+        sceneRef.current.traverse((obj) => {
+          if (obj instanceof THREE.Mesh) {
+            obj.geometry.dispose()
+            if (Array.isArray(obj.material)) {
+              obj.material.forEach((m) => m.dispose())
+            } else {
+              obj.material.dispose()
+            }
+          }
+        })
+        sceneRef.current = null
+      }
+      cameraRef.current = null
+      boulderRef.current = null
+      stonesRef.current = []
+      scrollTriggersRef.current.forEach((st) => st.kill())
+      scrollTriggersRef.current = []
+      
+      // Navigate using the app's router
+      if (onNavigate) {
+        onNavigate(href)
+      } else {
+        window.history.pushState({}, "", href)
+        window.dispatchEvent(new PopStateEvent("popstate"))
+      }
+      
+      // Brief pause then wipe overlay down
+      await new Promise(resolve => setTimeout(resolve, 100))
+      
+      if (transitionTextRef.current) {
+        await gsap.to(transitionTextRef.current, {
+          opacity: 0,
+          y: -20,
+          duration: 0.3,
+          ease: "expo.in",
+        })
+      }
+      if (transitionOverlayRef.current) {
+        await gsap.to(transitionOverlayRef.current, {
+          yPercent: -100,
+          duration: 0.8,
+          ease: "expo.inOut",
+        })
+      }
+    } finally {
+      setIsTransitioning(false)
     }
   }
-
-  // Barba leave transition - wipe overlay
-  useEffect(() => {
-    barba.init({
-      transitions: [
-        {
-          name: "hero-transition",
-          async leave(data) {
-            if (transitionOverlayRef.current) {
-              await gsap.to(transitionOverlayRef.current, {
-                yPercent: 0,
-                duration: 0.8,
-                ease: "expo.inOut",
-              })
-            }
-            if (transitionTextRef.current) {
-              await gsap.to(transitionTextRef.current, {
-                opacity: 1,
-                y: 0,
-                duration: 0.4,
-                ease: "expo.out",
-              })
-            }
-            if (animationFrameRef.current) {
-              cancelAnimationFrame(animationFrameRef.current)
-              animationFrameRef.current = null
-            }
-            if (rendererRef.current) {
-              rendererRef.current.dispose()
-              rendererRef.current = null
-            }
-            if (sceneRef.current) {
-              sceneRef.current.traverse((obj) => {
-                if (obj instanceof THREE.Mesh) {
-                  obj.geometry.dispose()
-                  if (Array.isArray(obj.material)) {
-                    obj.material.forEach((m) => m.dispose())
-                  } else {
-                    obj.material.dispose()
-                  }
-                }
-              })
-              sceneRef.current = null
-            }
-            cameraRef.current = null
-            boulderRef.current = null
-            stonesRef.current = []
-            scrollTriggersRef.current.forEach((st) => st.kill())
-            scrollTriggersRef.current = []
-          },
-          async enter(data) {
-            if (transitionTextRef.current) {
-              await gsap.to(transitionTextRef.current, {
-                opacity: 0,
-                y: -20,
-                duration: 0.3,
-                ease: "expo.in",
-              })
-            }
-            if (transitionOverlayRef.current) {
-              await gsap.to(transitionOverlayRef.current, {
-                yPercent: -100,
-                duration: 0.8,
-                ease: "expo.inOut",
-              })
-            }
-            window.location.reload()
-          },
-        },
-      ],
-    })
-
-    return () => {
-      barba.destroy()
-    }
-  }, [])
 
   // If WebGL failed, show static fallback
   if (!webglAvailable || initError) {
@@ -880,7 +879,7 @@ export default function MaxMilkinHero({ onNavigate }: HeroProps) {
         ))}
       </h1>
 
-      {/* Page Transition Overlay */}
+      {/* Page Transition Overlay - starts hidden offscreen */}
       <div
         ref={transitionOverlayRef}
         style={{
