@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import gsap from "gsap";
 
 /*
@@ -942,7 +942,7 @@ export default function DataConfluenceHero({
     transitionDelay: `${i * 70 + extra}ms`,
   });
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!revealed || !rootRef.current) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const ctx = gsap.context(() => {

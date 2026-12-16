@@ -175,6 +175,43 @@ export default function App() {
           </div>
         </div>
       </section>
+
+      <section
+        aria-labelledby="faq-heading"
+        className="w-full border-t border-border bg-background px-4 py-12 sm:px-10 sm:py-16 lg:px-16"
+      >
+        <div className="mx-auto flex w-full max-w-[1165px] flex-col gap-6">
+          <h2 id="faq-heading" className="text-[clamp(1.75rem,3vw,2.5rem)] leading-[1.1] font-normal tracking-[-0.02em] text-foreground">
+            Frequently asked questions
+          </h2>
+          <div className="grid gap-4 md:grid-cols-3">
+            <article className="rounded-xl border border-border bg-muted p-5">
+              <h3 className="text-base font-normal text-foreground">
+                Who is this UK career route intake for?
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed font-normal text-foreground/80">
+                This intake is built for Bachelor&apos;s and Master&apos;s students studying in the UK who want a clear plan for part-time work during term time and visa-sponsored full-time roles after graduation.
+              </p>
+            </article>
+            <article className="rounded-xl border border-border bg-muted p-5">
+              <h3 className="text-base font-normal text-foreground">
+                Is Alchemetryx a job board or job portal?
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed font-normal text-foreground/80">
+                No. Alchemetryx is not a job board. Instead of listing hundreds of unverified openings, we collect your degree, graduation timeline, and goals in a 1-minute intake to send you a tailored UK career and sponsorship route.
+              </p>
+            </article>
+            <article className="rounded-xl border border-border bg-muted p-5">
+              <h3 className="text-base font-normal text-foreground">
+                What does the tailored UK route include?
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed font-normal text-foreground/80">
+                Your tailored route covers degree-aligned UK roles, 20-hour/week part-time options that fit your study schedule, which full-time roles qualify for Skilled Worker visa sponsorship, and the relevant new-entrant salary thresholds.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
     </main>
   )
 }

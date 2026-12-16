@@ -1,0 +1,14 @@
+# Alchemetryx — UK Student Career Route
+
+> Tailored UK career and visa-sponsorship route intake for Bachelor's and Master's students in the United Kingdom.
+
+Alchemetryx helps UK Bachelor's and Master's students map two practical tracks: part-time roles that fit term-time study schedules and full-time graduate roles eligible for UK Skilled Worker visa sponsorship. This is a personalized route-intake service, not a generic job board.
+
+## Key Offerings
+- **Degree-to-Role Mapping**: Identifies UK roles aligned with a student's Bachelor's or Master's degree.
+- **Part-Time Study Track**: Highlights 20-hour/week term-time opportunities that build relevant UK experience.
+- **Sponsorship & Salary Threshold Check**: Clarifies which full-time roles qualify for UK visa sponsorship and their new-entrant salary floors.
+
+## Primary Pages
+- [Home & 1-Minute Route Intake](/): Overview and intake form for UK Bachelor's and Master's students.
+- [Privacy Policy](/privacy): Data handling and privacy notice.
