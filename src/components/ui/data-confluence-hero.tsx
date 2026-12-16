@@ -25,6 +25,7 @@ export interface DataConfluenceHeroProps {
   description?: string;
   primaryAction?: { label: string; href: string };
   secondaryAction?: { label: string; href: string };
+  ctaHint?: string;
   tags?: ConfluenceTag[];
   /** Streams that merge into the trunk. Clamped to 4–16. */
   tributaries?: number;
@@ -273,6 +274,7 @@ function buildStreams(count: number): Stream[] {
   };
   const streams = [trunk];
   let t0 = 5;
+  const stepT = Math.min(4.5, 95 / Math.max(1, count));
   for (let i = 0; i < count; i++) {
     const close = i === 0;
     const u = clamp((i - 0.5 + (r() - 0.5) * 0.6) / Math.max(1, count - 1), 0, 1);
@@ -292,7 +294,7 @@ function buildStreams(count: number): Stream[] {
     const p0 = { x: sx, z: sz };
     const p1 = { x: sx + side * L * 0.1 * (r() - 0.3), z: sz + L * 0.38 };
     const p2 = { x: J.x - tx * L * 0.42, z: J.z - tz * L * 0.42 };
-    t0 += 3 + r() * 3;
+    t0 += stepT * (0.7 + r() * 0.6);
     const spacing = 520 + r() * 700;
     streams.push({
       ...resample(bezier(p0, p1, p2, J), STEP),
@@ -427,6 +429,7 @@ export default function DataConfluenceHero({
   description = "Hundreds of small automations, from lead syncs to nightly backups, routed through a single engine you can actually see.",
   primaryAction = { label: "Start building", href: "#start" },
   secondaryAction,
+  ctaHint,
   tags = DEFAULT_TAGS,
   tributaries = 11,
   flowSpeed = 1,
@@ -445,7 +448,7 @@ export default function DataConfluenceHero({
   const [revealed, setRevealed] = useState(false);
   const [blurScale, setBlurScale] = useState(1);
 
-  const count = Math.round(clamp(tributaries, 4, 16));
+  const count = Math.round(clamp(tributaries, 4, 60));
   const streams = useMemo(() => buildStreams(count), [count]);
   const nodeCount = Math.round(clamp(groundPoints, 0, 40));
   const contours = useMemo(() => buildContours(streams[0]), [streams]);
@@ -757,10 +760,10 @@ export default function DataConfluenceHero({
           // confluence. Only in the mid and far range; close up they would
           // stretch into long steps.
           let pulse = 0;
-          if (pulseOn > 0 && zm > 1300) {
+          if (pulseOn > 0 && zm > 700) {
             const dd = mod(head - bufS[k], st.spacing);
             const pw = st.trunk ? 240 : 170;
-            if (dd < pw) pulse = (1 - dd / pw) ** 2 * pulseOn * smooth(1300, 2200, zm);
+            if (dd < pw) pulse = (1 - dd / pw) ** 2 * pulseOn * smooth(700, 1400, zm);
           }
 
           for (let li = 0; li < 3; li++) {
@@ -874,18 +877,12 @@ export default function DataConfluenceHero({
     let last = 0;
     let visible = true;
     const end = INTRO + 30;
-    const LOOP_FRAMES = INTRO + 180;
-    const FADE_OUT = 30;
 
     const tick = (now: number) => {
       const dt = last ? Math.min(now - last, 50) : 16;
       last = now;
-      frame = (frame + (dt / 1000) * 30) % LOOP_FRAMES;
+      frame += (dt / 1000) * 30;
       draw(frame);
-      const fadeOut = frame > LOOP_FRAMES - FADE_OUT ? 1 - smooth(LOOP_FRAMES - FADE_OUT, LOOP_FRAMES, frame) : 1;
-      for (const c of canvases) {
-        c!.style.opacity = String(fadeOut);
-      }
       raf = requestAnimationFrame(tick);
     };
     const start = () => {
@@ -1053,6 +1050,16 @@ export default function DataConfluenceHero({
               </a>
             )}
           </div>
+          {ctaHint && (
+            <p
+              className={`mt-3 text-xs font-normal tracking-wide text-foreground/75 transition-[opacity,transform] duration-700 ease-out sm:text-sm ${
+                revealed ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"
+              }`}
+              style={rise(wordIndex, 460)}
+            >
+              {ctaHint}
+            </p>
+          )}
         </div>
       </div>
     </section>
