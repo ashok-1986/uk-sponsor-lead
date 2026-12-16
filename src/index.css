@@ -33,6 +33,17 @@ html {
   scroll-behavior: smooth;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+::selection {
+  background: #facb0e;
+  color: #1d1d1d;
+}
+
 body {
   min-width: 320px;
   margin: 0;

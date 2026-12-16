@@ -109,7 +109,7 @@ export default function App() {
           </div>
 
           <div className="grid gap-4 sm:grid-cols-3">
-            <div className="rounded-xl border border-border bg-muted p-4">
+            <div className="rounded-xl border border-border bg-muted p-4 transition-colors duration-200 hover:border-foreground/30">
               <span className="inline-block bg-[#facb0e] px-2 py-0.5 text-xs font-normal text-foreground">
                 01 · SPONSOR REALITY
               </span>
@@ -117,7 +117,7 @@ export default function App() {
                 Know which UK roles around your degree qualify for a Skilled Worker visa before you spend weeks applying.
               </p>
             </div>
-            <div className="rounded-xl border border-border bg-muted p-4">
+            <div className="rounded-xl border border-border bg-muted p-4 transition-colors duration-200 hover:border-foreground/30">
               <span className="inline-block bg-[#facb0e] px-2 py-0.5 text-xs font-normal text-foreground">
                 02 · TERM-TIME WORK
               </span>
@@ -125,7 +125,7 @@ export default function App() {
                 Find 20-hour/week part-time roles that fit your lectures and count as real UK experience.
               </p>
             </div>
-            <div className="rounded-xl border border-border bg-muted p-4">
+            <div className="rounded-xl border border-border bg-muted p-4 transition-colors duration-200 hover:border-foreground/30">
               <span className="inline-block bg-[#facb0e] px-2 py-0.5 text-xs font-normal text-foreground">
                 03 · SALARY FLOORS
               </span>

@@ -903,7 +903,7 @@ export default function DataConfluenceHero({
       raf = 0;
     };
 
-    const revealTimer = window.setTimeout(() => setRevealed(true), reduced ? 0 : (TITLE_AT / 30) * 1000);
+    const revealTimer = window.setTimeout(() => setRevealed(true), reduced ? 0 : 180);
     if (reduced) draw(end);
     else start();
 
@@ -952,13 +952,28 @@ export default function DataConfluenceHero({
       }
       gsap.fromTo(
         "[data-split-char]",
-        { yPercent: 115, opacity: 0 },
-        { yPercent: 0, opacity: 1, duration: 0.75, stagger: 0.025, ease: "power3.out" }
+        { yPercent: 115, opacity: 0, willChange: "transform, opacity" },
+        {
+          yPercent: 0,
+          opacity: 1,
+          duration: 0.7,
+          stagger: 0.022,
+          ease: "expo.out",
+          clearProps: "willChange",
+        }
       );
       gsap.fromTo(
         "[data-split-word]",
-        { yPercent: 110, opacity: 0 },
-        { yPercent: 0, opacity: 1, duration: 0.6, stagger: 0.018, delay: 0.25, ease: "power3.out" }
+        { yPercent: 110, opacity: 0, willChange: "transform, opacity" },
+        {
+          yPercent: 0,
+          opacity: 1,
+          duration: 0.55,
+          stagger: 0.014,
+          delay: 0.2,
+          ease: "expo.out",
+          clearProps: "willChange",
+        }
       );
     }, rootRef);
     return () => ctx.revert();
@@ -1015,7 +1030,7 @@ export default function DataConfluenceHero({
             </a>
             <a
               href={primaryAction.href}
-              className="inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-full bg-primary px-4 text-xs font-normal text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-5 sm:text-sm"
+              className="inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-full bg-primary px-4 text-xs font-normal text-primary-foreground transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.02] hover:opacity-90 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-5 sm:text-sm"
             >
               {primaryAction.label}
             </a>
@@ -1074,21 +1089,21 @@ export default function DataConfluenceHero({
             </span>
           </p>
           <div
-            className={`mt-8 flex flex-wrap items-center gap-3 transition-[opacity,transform] duration-700 ease-out ${
+            className={`mt-8 flex flex-wrap items-center gap-3 transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
               revealed ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0"
             }`}
-            style={rise(2, 380)}
+            style={rise(2, 220)}
           >
             <a
               href={primaryAction.href}
-              className="inline-flex h-11 items-center rounded-full bg-primary px-6 text-sm font-normal text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="inline-flex h-11 items-center rounded-full bg-primary px-6 text-sm font-normal text-primary-foreground transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.02] hover:opacity-90 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {primaryAction.label}
             </a>
             {secondaryAction && (
               <a
                 href={secondaryAction.href}
-                className="inline-flex h-11 items-center rounded-full border border-border bg-background/60 px-6 text-sm font-normal backdrop-blur-sm transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="inline-flex h-11 items-center rounded-full border border-border bg-background/60 px-6 text-sm font-normal backdrop-blur-sm transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.02] hover:bg-muted active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 {secondaryAction.label}
               </a>
@@ -1096,10 +1111,10 @@ export default function DataConfluenceHero({
           </div>
           {ctaHint && (
             <p
-              className={`mt-3 text-xs font-normal tracking-wide text-foreground/75 transition-[opacity,transform] duration-700 ease-out sm:text-sm ${
+              className={`mt-3 text-xs font-normal tracking-wide text-foreground/75 transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] sm:text-sm ${
                 revealed ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"
               }`}
-              style={rise(3, 460)}
+              style={rise(3, 300)}
             >
               {ctaHint}
             </p>
