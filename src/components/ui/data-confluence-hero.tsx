@@ -349,8 +349,8 @@ const hit = (a: Box, b: Box, m = 14) => a.x0 < b.x1 + m && b.x0 < a.x1 + m && a.
 
 // Areas the headline and the bottom copy occupy, in the reference frame.
 const NO_GO: Box[] = [
-  { x0: 0, y0: 0, x1: 980, y1: HORIZON - 6 },
-  { x0: 0, y0: FRAME_H - 300, x1: 820, y1: FRAME_H },
+  { x0: 0, y0: 0, x1: 1120, y1: HORIZON + 230 },
+  { x0: 0, y0: FRAME_H - 300, x1: 860, y1: FRAME_H },
 ];
 
 function tagBox(x: number, z: number, camX: number, camZ: number): Box | null {
@@ -874,12 +874,18 @@ export default function DataConfluenceHero({
     let last = 0;
     let visible = true;
     const end = INTRO + 30;
+    const LOOP_FRAMES = INTRO + 180;
+    const FADE_OUT = 30;
 
     const tick = (now: number) => {
       const dt = last ? Math.min(now - last, 50) : 16;
       last = now;
-      frame += (dt / 1000) * 30;
+      frame = (frame + (dt / 1000) * 30) % LOOP_FRAMES;
       draw(frame);
+      const fadeOut = frame > LOOP_FRAMES - FADE_OUT ? 1 - smooth(LOOP_FRAMES - FADE_OUT, LOOP_FRAMES, frame) : 1;
+      for (const c of canvases) {
+        c!.style.opacity = String(fadeOut);
+      }
       raf = requestAnimationFrame(tick);
     };
     const start = () => {
@@ -935,7 +941,7 @@ export default function DataConfluenceHero({
     <section
       ref={rootRef}
       data-dch-root=""
-      className={`relative isolate flex h-svh min-h-svh w-full overflow-hidden bg-background text-foreground font-normal ${className}`}
+      className={`relative isolate flex min-h-svh w-full overflow-hidden bg-background text-foreground font-normal ${className}`}
       style={
         {
           // Accent as text: full strength on dark, pulled toward the
@@ -967,14 +973,14 @@ export default function DataConfluenceHero({
         }}
       />
 
-      <div className="relative z-10 flex w-full flex-col justify-between gap-6 px-6 pt-[clamp(1.5rem,4vh,2.75rem)] pb-[clamp(2rem,6vh,4rem)] sm:px-10 lg:px-16">
+      <div className="relative z-10 flex w-full flex-col px-6 pt-[clamp(1.25rem,3vh,2.25rem)] pb-[clamp(2rem,5vh,3.5rem)] sm:px-10 lg:px-16">
         {logo && (
           <div className="flex w-full items-center justify-between">
             <a
               href={logo.href ?? "/"}
-              className="inline-flex items-center gap-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="inline-flex items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              <img src={logo.src} alt={logo.alt} className="h-8 w-auto object-contain" />
+              <img src={logo.src} alt={logo.alt} className="h-[120px] w-[120px] object-contain" />
             </a>
             <a
               href={primaryAction.href}
@@ -985,15 +991,15 @@ export default function DataConfluenceHero({
           </div>
         )}
 
-        <div>
+        <div className="mt-4 sm:mt-6">
           <p
-            className={`mb-5 font-mono text-xs font-normal tracking-wide text-[color:var(--dch-ink)] transition-[opacity,transform] duration-700 ease-out ${
+            className={`mb-4 font-mono text-xs font-normal tracking-wide text-[color:var(--dch-ink)] transition-[opacity,transform] duration-700 ease-out ${
               revealed ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"
             }`}
           >
             {eyebrow}
           </p>
-          <h1 className="text-[clamp(2.4rem,5.4vw,5.75rem)] leading-[0.95] font-normal tracking-[-0.035em] text-balance">
+          <h1 className="text-[clamp(3.25rem,7.5vw,120px)] leading-[0.95] font-normal tracking-[-0.035em] text-balance">
             {words.map((line, li) => (
               <span key={li} className={li === 1 ? "block text-[color:var(--dch-ink)]" : "block"}>
                 {line.map((word, wi) => {
@@ -1017,7 +1023,7 @@ export default function DataConfluenceHero({
           </h1>
         </div>
 
-        <div>
+        <div className="mt-auto pt-8">
           <p
             className={`max-w-[30rem] text-base leading-relaxed font-normal text-muted-foreground transition-[opacity,transform] duration-700 ease-out sm:text-lg ${
               revealed ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0"

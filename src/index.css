@@ -30,6 +30,7 @@
 
 html {
   background: #e5e4e0;
+  scroll-behavior: smooth;
 }
 
 body {
