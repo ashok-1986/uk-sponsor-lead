@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, useLayoutEffect } from "react"
 import * as THREE from "three"
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js"
 import gsap from "gsap"
@@ -61,6 +61,8 @@ export default function MaxMilkinHero({ onNavigate }: HeroProps) {
   const [reducedMotion, setReducedMotion] = useState(false)
   const [webglAvailable, setWebglAvailable] = useState(true)
   const [sceneReady, setSceneReady] = useState(false)
+  const [initError, setInitError] = useState<string | null>(null)
+  const [canvasReady, setCanvasReady] = useState(false)
 
   // Three.js refs
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null)
@@ -95,301 +97,318 @@ export default function MaxMilkinHero({ onNavigate }: HeroProps) {
     }
   }, [])
 
+  // Mark canvas as ready once it has dimensions
+  useLayoutEffect(() => {
+    if (!canvasRef.current) return
+    const checkSize = () => {
+      const { width, height } = canvasRef.current!.getBoundingClientRect()
+      if (width > 0 && height > 0) {
+        setCanvasReady(true)
+      } else {
+        requestAnimationFrame(checkSize)
+      }
+    }
+    requestAnimationFrame(checkSize)
+  }, [])
+
   // Initialize Three.js scene
   const initThreeJS = () => {
-    if (!canvasRef.current || !webglAvailable) return
+    if (!canvasRef.current || !webglAvailable || !canvasReady) return
 
     const canvas = canvasRef.current
-    const width = canvas.clientWidth
-    const height = canvas.clientHeight
+    const { width, height } = canvas.getBoundingClientRect()
     const dpr = Math.min(2, window.devicePixelRatio || 1)
 
-    // Renderer
-    const renderer = new THREE.WebGLRenderer({
-      canvas,
-      antialias: true,
-      alpha: true,
-      powerPreference: "high-performance",
-    })
-    renderer.setSize(width, height)
-    renderer.setPixelRatio(dpr)
-    renderer.shadowMap.enabled = true
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap
-    renderer.toneMapping = THREE.ACESFilmicToneMapping
-    renderer.toneMappingExposure = 1.0
-    rendererRef.current = renderer
+    try {
+      // Renderer
+      const renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: true,
+        alpha: true,
+        powerPreference: "high-performance",
+      })
+      renderer.setSize(width, height)
+      renderer.setPixelRatio(dpr)
+      renderer.shadowMap.enabled = true
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap
+      renderer.toneMapping = THREE.ACESFilmicToneMapping
+      renderer.toneMappingExposure = 1.0
+      rendererRef.current = renderer
 
-    // Scene
-    const scene = new THREE.Scene()
-    sceneRef.current = scene
+      // Scene
+      const scene = new THREE.Scene()
+      sceneRef.current = scene
 
-    // Camera - positioned to frame the boulder
-    const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100)
-    camera.position.set(0, 2.5, 6)
-    camera.lookAt(0, 0.5, 0)
-    cameraRef.current = camera
+      // Camera - positioned to frame the boulder
+      const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100)
+      camera.position.set(0, 2.5, 6)
+      camera.lookAt(0, 0.5, 0)
+      cameraRef.current = camera
 
-    // Sage-gray studio backdrop (large plane behind)
-    const backdropGeometry = new THREE.PlaneGeometry(40, 30)
-    const backdropMaterial = new THREE.MeshStandardMaterial({
-      color: COLORS.sageGray,
-      roughness: 0.95,
-      metalness: 0.0,
-    })
-    const backdrop = new THREE.Mesh(backdropGeometry, backdropMaterial)
-    backdrop.position.set(0, 8, -12)
-    backdrop.rotation.x = -Math.PI / 2
-    backdrop.receiveShadow = true
-    scene.add(backdrop)
+      // Sage-gray studio backdrop (large plane behind)
+      const backdropGeometry = new THREE.PlaneGeometry(40, 30)
+      const backdropMaterial = new THREE.MeshStandardMaterial({
+        color: COLORS.sageGray,
+        roughness: 0.95,
+        metalness: 0.0,
+      })
+      const backdrop = new THREE.Mesh(backdropGeometry, backdropMaterial)
+      backdrop.position.set(0, 8, -12)
+      backdrop.rotation.x = -Math.PI / 2
+      backdrop.receiveShadow = true
+      scene.add(backdrop)
 
-    // Gradient floor plane (sage-gray grading to shadow)
-    const floorGeometry = new THREE.PlaneGeometry(50, 50, 50, 50)
-    const floorMaterial = new THREE.MeshStandardMaterial({
-      color: COLORS.sageGray,
-      roughness: 0.9,
-      metalness: 0.05,
-      vertexColors: true,
-    })
-
-    // Add vertex colors for gradient effect
-    const positionAttr = floorGeometry.getAttribute("position")
-    const colors = new Float32Array(positionAttr.count * 3)
-    for (let i = 0; i < positionAttr.count; i++) {
-      const z = positionAttr.getZ(i)
-      // Gradient from lighter at front to darker at back
-      const factor = THREE.MathUtils.clamp((z + 25) / 50, 0, 1)
-      const r = THREE.MathUtils.lerp(0.55, 0.35, factor)
-      const g = THREE.MathUtils.lerp(0.58, 0.38, factor)
-      const b = THREE.MathUtils.lerp(0.54, 0.36, factor)
-      colors[i * 3] = r
-      colors[i * 3 + 1] = g
-      colors[i * 3 + 2] = b
-    }
-    floorGeometry.setAttribute("color", new THREE.BufferAttribute(colors, 3))
-
-    const floor = new THREE.Mesh(floorGeometry, floorMaterial)
-    floor.rotation.x = -Math.PI / 2
-    floor.position.y = 0
-    floor.receiveShadow = true
-    scene.add(floor)
-
-    // Key light - directional from right, casting long shadows leftward
-    const keyLight = new THREE.DirectionalLight(0xffffff, 2.5)
-    keyLight.position.set(10, 15, 5)
-    keyLight.target.position.set(0, 0.5, 0)
-    keyLight.castShadow = true
-    keyLight.shadow.mapSize.width = 2048
-    keyLight.shadow.mapSize.height = 2048
-    keyLight.shadow.camera.near = 0.5
-    keyLight.shadow.camera.far = 50
-    keyLight.shadow.camera.left = -15
-    keyLight.shadow.camera.right = 15
-    keyLight.shadow.camera.top = 15
-    keyLight.shadow.camera.bottom = -15
-    keyLight.shadow.bias = -0.0005
-    keyLight.shadow.normalBias = 0.02
-    keyLight.shadow.radius = 4
-    scene.add(keyLight)
-    scene.add(keyLight.target)
-
-    // Ambient fill light
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.6)
-    scene.add(ambientLight)
-
-    // Subtle hemisphere light for sky/ground variation
-    const hemiLight = new THREE.HemisphereLight(
-      new THREE.Color(COLORS.sageGray).multiplyScalar(1.2),
-      new THREE.Color(COLORS.stoneDark).multiplyScalar(0.3),
-      0.4
-    )
-    scene.add(hemiLight)
-
-    // Create procedural boulder (fallback if no GLB)
-    const createBoulder = (scale: number, position: THREE.Vector3, isMain = false) => {
-      const geometry = new THREE.IcosahedronGeometry(1 * scale, 2)
-      
-      // Displace vertices with noise for organic shape
-      const positionAttr = geometry.getAttribute("position")
-      const noiseScale = isMain ? 0.18 : 0.22
-      for (let i = 0; i < positionAttr.count; i++) {
-        const x = positionAttr.getX(i)
-        const y = positionAttr.getY(i)
-        const z = positionAttr.getZ(i)
-        const noise = 
-          Math.sin(x * 7 + y * 5) * 
-          Math.cos(z * 6 + x * 3) * 
-          Math.sin(y * 4 + z * 2) * 
-          noiseScale
-        const len = Math.sqrt(x * x + y * y + z * z)
-        positionAttr.setXYZ(i, x + x * noise, y + y * noise * 0.5, z + z * noise)
-      }
-      geometry.computeVertexNormals()
-
-      const material = new THREE.MeshStandardMaterial({
-        color: isMain ? COLORS.stoneDark : COLORS.stoneMid,
-        roughness: 0.88,
-        metalness: 0.02,
+      // Gradient floor plane (sage-gray grading to shadow)
+      const floorGeometry = new THREE.PlaneGeometry(50, 50, 50, 50)
+      const floorMaterial = new THREE.MeshStandardMaterial({
+        color: COLORS.sageGray,
+        roughness: 0.9,
+        metalness: 0.05,
+        vertexColors: true,
       })
 
-      const mesh = new THREE.Mesh(geometry, material)
-      mesh.position.copy(position)
-      mesh.castShadow = true
-      mesh.receiveShadow = true
-      if (isMain) {
-        mesh.rotation.y = -0.3
-        boulderRef.current = mesh
-      } else {
-        stonesRef.current.push(mesh)
+      // Add vertex colors for gradient effect
+      const positionAttr = floorGeometry.getAttribute("position")
+      const colors = new Float32Array(positionAttr.count * 3)
+      for (let i = 0; i < positionAttr.count; i++) {
+        const z = positionAttr.getZ(i)
+        const factor = THREE.MathUtils.clamp((z + 25) / 50, 0, 1)
+        const r = THREE.MathUtils.lerp(0.55, 0.35, factor)
+        const g = THREE.MathUtils.lerp(0.58, 0.38, factor)
+        const b = THREE.MathUtils.lerp(0.54, 0.36, factor)
+        colors[i * 3] = r
+        colors[i * 3 + 1] = g
+        colors[i * 3 + 2] = b
       }
-      return mesh
-    }
+      floorGeometry.setAttribute("color", new THREE.BufferAttribute(colors, 3))
 
-    // Main central boulder
-    const mainBoulder = createBoulder(1.8, new THREE.Vector3(0, 0.9, 0), true)
-    scene.add(mainBoulder)
+      const floor = new THREE.Mesh(floorGeometry, floorMaterial)
+      floor.rotation.x = -Math.PI / 2
+      floor.position.y = 0
+      floor.receiveShadow = true
+      scene.add(floor)
 
-    // Three smaller stones for depth
-    const stonePositions = [
-      new THREE.Vector3(-4.5, 0.4, -3),  // midground-left
-      new THREE.Vector3(-2.8, 0.35, 2.5), // foreground-left
-      new THREE.Vector3(3.5, 0.3, 1.8),   // foreground-right
-    ]
-    stonePositions.forEach((pos, i) => {
-      const stone = createBoulder(0.6 + i * 0.15, pos)
-      stone.rotation.set(
-        Math.random() * 0.5,
-        Math.random() * Math.PI * 2,
-        Math.random() * 0.3
+      // Key light - directional from right, casting long shadows leftward
+      const keyLight = new THREE.DirectionalLight(0xffffff, 2.5)
+      keyLight.position.set(10, 15, 5)
+      keyLight.target.position.set(0, 0.5, 0)
+      keyLight.castShadow = true
+      keyLight.shadow.mapSize.width = 2048
+      keyLight.shadow.mapSize.height = 2048
+      keyLight.shadow.camera.near = 0.5
+      keyLight.shadow.camera.far = 50
+      keyLight.shadow.camera.left = -15
+      keyLight.shadow.camera.right = 15
+      keyLight.shadow.camera.top = 15
+      keyLight.shadow.camera.bottom = -15
+      keyLight.shadow.bias = -0.0005
+      keyLight.shadow.normalBias = 0.02
+      keyLight.shadow.radius = 4
+      scene.add(keyLight)
+      scene.add(keyLight.target)
+
+      // Ambient fill light
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.6)
+      scene.add(ambientLight)
+
+      // Subtle hemisphere light for sky/ground variation
+      const hemiLight = new THREE.HemisphereLight(
+        new THREE.Color(COLORS.sageGray).multiplyScalar(1.2),
+        new THREE.Color(COLORS.stoneDark).multiplyScalar(0.3),
+        0.4
       )
-      scene.add(stone)
-    })
+      scene.add(hemiLight)
 
-    // Try to load GLB model as enhancement
-    const loader = new GLTFLoader()
-    loader.load(
-      "/models/boulder.glb",
-      (gltf) => {
-        const model = gltf.scene
-        model.traverse((child) => {
-          if (child instanceof THREE.Mesh) {
-            child.castShadow = true
-            child.receiveShadow = true
-            child.material = new THREE.MeshStandardMaterial({
-              color: COLORS.stoneDark,
-              roughness: 0.88,
-              metalness: 0.02,
-            })
-          }
-        })
-        model.scale.set(1.8, 1.8, 1.8)
-        model.position.set(0, 0.9, 0)
-        model.rotation.y = -0.3
+      // Create procedural boulder (fallback if no GLB)
+      const createBoulder = (scale: number, position: THREE.Vector3, isMain = false) => {
+        const geometry = new THREE.IcosahedronGeometry(1 * scale, 2)
         
-        // Replace procedural boulder
-        if (boulderRef.current) {
-          scene.remove(boulderRef.current)
-          boulderRef.current.geometry.dispose()
-          ;(boulderRef.current.material as THREE.Material).dispose()
+        // Displace vertices with noise for organic shape
+        const positionAttr = geometry.getAttribute("position")
+        const noiseScale = isMain ? 0.18 : 0.22
+        for (let i = 0; i < positionAttr.count; i++) {
+          const x = positionAttr.getX(i)
+          const y = positionAttr.getY(i)
+          const z = positionAttr.getZ(i)
+          const noise = 
+            Math.sin(x * 7 + y * 5) * 
+            Math.cos(z * 6 + x * 3) * 
+            Math.sin(y * 4 + z * 2) * 
+            noiseScale
+          positionAttr.setXYZ(i, x + x * noise, y + y * noise * 0.5, z + z * noise)
         }
-        // Find the first mesh in the model to use as boulder reference
-        let firstMesh: THREE.Mesh | null = null
-        model.traverse((child) => {
-          if (child instanceof THREE.Mesh && !firstMesh) {
-            firstMesh = child
-          }
+        geometry.computeVertexNormals()
+
+        const material = new THREE.MeshStandardMaterial({
+          color: isMain ? COLORS.stoneDark : COLORS.stoneMid,
+          roughness: 0.88,
+          metalness: 0.02,
         })
-        boulderRef.current = firstMesh
-        scene.add(model)
-      },
-      undefined,
-      (error) => {
-        console.log("GLB not found, using procedural boulder:", error)
+
+        const mesh = new THREE.Mesh(geometry, material)
+        mesh.position.copy(position)
+        mesh.castShadow = true
+        mesh.receiveShadow = true
+        if (isMain) {
+          mesh.rotation.y = -0.3
+          boulderRef.current = mesh
+        } else {
+          stonesRef.current.push(mesh)
+        }
+        return mesh
       }
-    )
 
-    // Handle resize
-    const handleResize = () => {
-      if (!rendererRef.current || !cameraRef.current || !canvasRef.current) return
-      const width = canvasRef.current.clientWidth
-      const height = canvasRef.current.clientHeight
-      cameraRef.current.aspect = width / height
-      cameraRef.current.updateProjectionMatrix()
-      rendererRef.current.setSize(width, height)
-    }
-    window.addEventListener("resize", handleResize)
+      // Main central boulder
+      const mainBoulder = createBoulder(1.8, new THREE.Vector3(0, 0.9, 0), true)
+      scene.add(mainBoulder)
 
-    // Animation loop with parallax
-    const animate = (time: number) => {
-      if (!rendererRef.current || !sceneRef.current || !cameraRef.current) return
-
-      // Damped camera parallax
-      if (!reducedMotion) {
-        targetMouseRef.current.x += (mouseRef.current.x - targetMouseRef.current.x) * 0.05
-        targetMouseRef.current.y += (mouseRef.current.y - targetMouseRef.current.y) * 0.05
-
-        const baseX = 0
-        const baseY = 2.5
-        const baseZ = 6
-        const parallaxStrength = 0.8
-
-        cameraRef.current.position.x = baseX + targetMouseRef.current.x * parallaxStrength
-        cameraRef.current.position.y = baseY - targetMouseRef.current.y * parallaxStrength * 0.5
-        cameraRef.current.position.z = baseZ
-        cameraRef.current.lookAt(
-          targetMouseRef.current.x * 0.3,
-          0.5 - targetMouseRef.current.y * 0.2,
-          0
+      // Three smaller stones for depth
+      const stonePositions = [
+        new THREE.Vector3(-4.5, 0.4, -3),  // midground-left
+        new THREE.Vector3(-2.8, 0.35, 2.5), // foreground-left
+        new THREE.Vector3(3.5, 0.3, 1.8),   // foreground-right
+      ]
+      stonePositions.forEach((pos, i) => {
+        const stone = createBoulder(0.6 + i * 0.15, pos)
+        stone.rotation.set(
+          Math.random() * 0.5,
+          Math.random() * Math.PI * 2,
+          Math.random() * 0.3
         )
-      }
+        scene.add(stone)
+      })
 
-      // Subtle boulder rotation
-      if (boulderRef.current && !reducedMotion) {
-        boulderRef.current.rotation.y += 0.00015
-      }
-
-      rendererRef.current.render(sceneRef.current, cameraRef.current)
-      animationFrameRef.current = requestAnimationFrame(animate)
-    }
-
-    animationFrameRef.current = requestAnimationFrame(animate)
-    setSceneReady(true)
-
-    // Cleanup
-    return () => {
-      window.removeEventListener("resize", handleResize)
-      if (animationFrameRef.current) {
-        cancelAnimationFrame(animationFrameRef.current)
-      }
-      // Dispose Three.js resources
-      if (rendererRef.current) {
-        rendererRef.current.dispose()
-        rendererRef.current = null
-      }
-      if (sceneRef.current) {
-        sceneRef.current.traverse((obj) => {
-          if (obj instanceof THREE.Mesh) {
-            obj.geometry.dispose()
-            if (Array.isArray(obj.material)) {
-              obj.material.forEach((m) => m.dispose())
-            } else {
-              obj.material.dispose()
+      // Try to load GLB model as enhancement
+      const loader = new GLTFLoader()
+      loader.load(
+        "/models/boulder.glb",
+        (gltf) => {
+          const model = gltf.scene
+          model.traverse((child) => {
+            if (child instanceof THREE.Mesh) {
+              child.castShadow = true
+              child.receiveShadow = true
+              child.material = new THREE.MeshStandardMaterial({
+                color: COLORS.stoneDark,
+                roughness: 0.88,
+                metalness: 0.02,
+              })
             }
+          })
+          model.scale.set(1.8, 1.8, 1.8)
+          model.position.set(0, 0.9, 0)
+          model.rotation.y = -0.3
+          
+          // Replace procedural boulder
+          if (boulderRef.current) {
+            scene.remove(boulderRef.current)
+            boulderRef.current.geometry.dispose()
+            ;(boulderRef.current.material as THREE.Material).dispose()
           }
-        })
-        sceneRef.current = null
+          // Find the first mesh in the model to use as boulder reference
+          let firstMesh: THREE.Mesh | null = null
+          model.traverse((child) => {
+            if (child instanceof THREE.Mesh && !firstMesh) {
+              firstMesh = child
+            }
+          })
+          boulderRef.current = firstMesh
+          scene.add(model)
+        },
+        undefined,
+        (error) => {
+          console.log("GLB not found, using procedural boulder:", error)
+        }
+      )
+
+      // Handle resize
+      const handleResize = () => {
+        if (!rendererRef.current || !cameraRef.current || !canvasRef.current) return
+        const { width, height } = canvasRef.current.getBoundingClientRect()
+        if (width === 0 || height === 0) return
+        cameraRef.current.aspect = width / height
+        cameraRef.current.updateProjectionMatrix()
+        rendererRef.current.setSize(width, height)
       }
-      cameraRef.current = null
-      boulderRef.current = null
-      stonesRef.current = []
+      window.addEventListener("resize", handleResize)
+
+      // Animation loop with parallax
+      const animate = (time: number) => {
+        if (!rendererRef.current || !sceneRef.current || !cameraRef.current) return
+
+        // Damped camera parallax
+        if (!reducedMotion) {
+          targetMouseRef.current.x += (mouseRef.current.x - targetMouseRef.current.x) * 0.05
+          targetMouseRef.current.y += (mouseRef.current.y - targetMouseRef.current.y) * 0.05
+
+          const baseX = 0
+          const baseY = 2.5
+          const baseZ = 6
+          const parallaxStrength = 0.8
+
+          cameraRef.current.position.x = baseX + targetMouseRef.current.x * parallaxStrength
+          cameraRef.current.position.y = baseY - targetMouseRef.current.y * parallaxStrength * 0.5
+          cameraRef.current.position.z = baseZ
+          cameraRef.current.lookAt(
+            targetMouseRef.current.x * 0.3,
+            0.5 - targetMouseRef.current.y * 0.2,
+            0
+          )
+        }
+
+        // Subtle boulder rotation
+        if (boulderRef.current && !reducedMotion) {
+          boulderRef.current.rotation.y += 0.00015
+        }
+
+        rendererRef.current.render(sceneRef.current, cameraRef.current)
+        animationFrameRef.current = requestAnimationFrame(animate)
+      }
+
+      animationFrameRef.current = requestAnimationFrame(animate)
+      setSceneReady(true)
+
+      // Cleanup
+      return () => {
+        window.removeEventListener("resize", handleResize)
+        if (animationFrameRef.current) {
+          cancelAnimationFrame(animationFrameRef.current)
+        }
+        // Dispose Three.js resources
+        if (rendererRef.current) {
+          rendererRef.current.dispose()
+          rendererRef.current = null
+        }
+        if (sceneRef.current) {
+          sceneRef.current.traverse((obj) => {
+            if (obj instanceof THREE.Mesh) {
+              obj.geometry.dispose()
+              if (Array.isArray(obj.material)) {
+                obj.material.forEach((m) => m.dispose())
+              } else {
+                obj.material.dispose()
+              }
+            }
+          })
+          sceneRef.current = null
+        }
+        cameraRef.current = null
+        boulderRef.current = null
+        stonesRef.current = []
+      }
+    } catch (error) {
+      console.error("Three.js initialization error:", error)
+      setInitError(error instanceof Error ? error.message : "Failed to initialize 3D scene")
+      setWebglAvailable(false)
     }
   }
 
-  // Initialize Three.js on mount
+  // Initialize Three.js when canvas is ready
   useEffect(() => {
-    if (!webglAvailable) return
+    if (!webglAvailable || !canvasReady) return
     const cleanup = initThreeJS()
     return cleanup
-  }, [webglAvailable, reducedMotion])
+  }, [webglAvailable, reducedMotion, canvasReady])
 
   // Mouse move handler for parallax
   const handleMouseMove = (e: React.MouseEvent) => {
@@ -440,7 +459,6 @@ export default function MaxMilkinHero({ onNavigate }: HeroProps) {
     const headlineContainer = heroEl.querySelector(".hero-headline")
 
     if (reducedMotion) {
-      // Simple fade in for reduced motion
       gsap.to(chars, {
         opacity: 1,
         y: 0,
@@ -459,14 +477,12 @@ export default function MaxMilkinHero({ onNavigate }: HeroProps) {
       return
     }
 
-    // Initial blur state
     if (headlineContainer) {
       gsap.set(headlineContainer, { filter: "blur(8px)" })
     }
     gsap.set(chars, { opacity: 0, y: 30 })
     gsap.set(navEl, { opacity: 0, y: -20 })
 
-    // Entrance timeline
     const tl = gsap.timeline({ defaults: { ease: "expo.out" } })
     if (headlineContainer) {
       tl.to(headlineContainer, {
@@ -491,7 +507,6 @@ export default function MaxMilkinHero({ onNavigate }: HeroProps) {
   const setupScrollAnimation = () => {
     if (reducedMotion) return
 
-    // Kill existing triggers
     scrollTriggersRef.current.forEach((st) => st.kill())
     scrollTriggersRef.current = []
 
@@ -503,7 +518,6 @@ export default function MaxMilkinHero({ onNavigate }: HeroProps) {
     const chars = headlineEl.querySelectorAll(".hero-char")
     const headlineContainer = heroEl.querySelector(".hero-headline")
 
-    // Main scroll timeline - scrubs through hero exit
     const scrollTl = gsap.timeline({
       scrollTrigger: {
         trigger: heroEl,
@@ -512,7 +526,6 @@ export default function MaxMilkinHero({ onNavigate }: HeroProps) {
         scrub: true,
         onUpdate: (self) => {
           const progress = self.progress
-          // Update Three.js scene position based on scroll
           if (cameraRef.current) {
             cameraRef.current.position.y = 2.5 + progress * 8
             cameraRef.current.lookAt(0, 0.5 - progress * 4, 0)
@@ -521,7 +534,6 @@ export default function MaxMilkinHero({ onNavigate }: HeroProps) {
       },
     })
 
-    // Stagger text opacity and vertical displacement
     if (chars.length > 0) {
       scrollTl.to(chars, {
         opacity: 0,
@@ -532,10 +544,8 @@ export default function MaxMilkinHero({ onNavigate }: HeroProps) {
       }, 0)
     }
 
-    // Fade nav
     scrollTl.to(navEl, { opacity: 0, y: -20, duration: 0.5, ease: "none" }, 0)
 
-    // Move 3D scene upward past floor horizon
     scrollTl.to(
       {},
       {
@@ -578,7 +588,6 @@ export default function MaxMilkinHero({ onNavigate }: HeroProps) {
     if (onNavigate) {
       onNavigate(href)
     } else {
-      // Barba transition
       barba.go(href)
     }
   }
@@ -590,7 +599,6 @@ export default function MaxMilkinHero({ onNavigate }: HeroProps) {
         {
           name: "hero-transition",
           async leave(data) {
-            // Wipe overlay up
             if (transitionOverlayRef.current) {
               await gsap.to(transitionOverlayRef.current, {
                 yPercent: 0,
@@ -598,7 +606,6 @@ export default function MaxMilkinHero({ onNavigate }: HeroProps) {
                 ease: "expo.inOut",
               })
             }
-            // Show transition text
             if (transitionTextRef.current) {
               await gsap.to(transitionTextRef.current, {
                 opacity: 1,
@@ -607,7 +614,6 @@ export default function MaxMilkinHero({ onNavigate }: HeroProps) {
                 ease: "expo.out",
               })
             }
-            // Cleanup Three.js
             if (animationFrameRef.current) {
               cancelAnimationFrame(animationFrameRef.current)
               animationFrameRef.current = null
@@ -632,12 +638,10 @@ export default function MaxMilkinHero({ onNavigate }: HeroProps) {
             cameraRef.current = null
             boulderRef.current = null
             stonesRef.current = []
-            // Kill ScrollTriggers
             scrollTriggersRef.current.forEach((st) => st.kill())
             scrollTriggersRef.current = []
           },
           async enter(data) {
-            // Hide transition text
             if (transitionTextRef.current) {
               await gsap.to(transitionTextRef.current, {
                 opacity: 0,
@@ -646,7 +650,6 @@ export default function MaxMilkinHero({ onNavigate }: HeroProps) {
                 ease: "expo.in",
               })
             }
-            // Wipe overlay down
             if (transitionOverlayRef.current) {
               await gsap.to(transitionOverlayRef.current, {
                 yPercent: -100,
@@ -654,7 +657,6 @@ export default function MaxMilkinHero({ onNavigate }: HeroProps) {
                 ease: "expo.inOut",
               })
             }
-            // Re-initialize on new page
             window.location.reload()
           },
         },
@@ -666,8 +668,8 @@ export default function MaxMilkinHero({ onNavigate }: HeroProps) {
     }
   }, [])
 
-  if (!webglAvailable) {
-    // Static fallback
+  // If WebGL failed, show static fallback
+  if (!webglAvailable || initError) {
     return (
       <div
         ref={heroRef}
@@ -786,6 +788,7 @@ export default function MaxMilkinHero({ onNavigate }: HeroProps) {
           height: "100%",
           zIndex: 1,
           display: "block",
+          background: COLORS.sageGray,
         }}
       />
 
