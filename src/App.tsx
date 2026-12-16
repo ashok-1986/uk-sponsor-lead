@@ -8,9 +8,14 @@ const FILLOUT_FORM_URL = "https://form.fillout.com/t/n25Ld8GAvPus"
 const HERO_TAGS: ConfluenceTag[] = [
   { id: "ST-01", label: "degree match" },
   { id: "ST-02", label: "part-time shifts" },
-  { id: "ST-03", label: "full-time roles" },
-  { id: "ST-04", label: "visa sponsorship" },
-  { id: "ST-05", label: "employer route" },
+  { id: "ST-03", label: "20h visa cap" },
+  { id: "ST-04", label: "full-time roles" },
+  { id: "ST-05", label: "visa sponsorship" },
+  { id: "ST-06", label: "new-entrant pay" },
+  { id: "ST-07", label: "graduate route" },
+  { id: "ST-08", label: "skilled worker" },
+  { id: "ST-09", label: "gov.uk sponsors" },
+  { id: "ST-10", label: "employer route" },
 ]
 
 type FormLoadState = "loading" | "ready" | "error"
@@ -88,7 +93,7 @@ export default function App() {
 
       <section
         id="register"
-        className="min-h-svh w-full border-t border-border bg-background px-6 py-16 sm:px-10 lg:px-16"
+        className="min-h-svh w-full border-t border-border bg-background px-4 py-12 sm:px-10 sm:py-16 lg:px-16"
       >
         <div className="mx-auto flex w-full max-w-[1165px] flex-col gap-6">
           <div className="flex flex-col gap-3">
@@ -146,7 +151,7 @@ export default function App() {
               aria-busy={formLoadState === "loading"}
               style={{
                 width: "100%",
-                height: "520px",
+                minHeight: "500px",
                 display: formLoadState === "error" ? "none" : "block",
               }}
               data-fillout-id="n25Ld8GAvPus"

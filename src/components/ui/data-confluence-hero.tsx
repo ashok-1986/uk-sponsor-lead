@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import gsap from "gsap";
 
 /*
  * Data Confluence Hero
@@ -351,8 +352,8 @@ const hit = (a: Box, b: Box, m = 14) => a.x0 < b.x1 + m && b.x0 < a.x1 + m && a.
 
 // Areas the headline and the bottom copy occupy, in the reference frame.
 const NO_GO: Box[] = [
-  { x0: 0, y0: 0, x1: 1120, y1: HORIZON + 230 },
-  { x0: 0, y0: FRAME_H - 300, x1: 860, y1: FRAME_H },
+  { x0: 0, y0: 0, x1: 980, y1: HORIZON + 170 },
+  { x0: 0, y0: FRAME_H - 280, x1: 820, y1: FRAME_H },
 ];
 
 function tagBox(x: number, z: number, camX: number, camZ: number): Box | null {
@@ -366,42 +367,43 @@ function tagBox(x: number, z: number, camX: number, camZ: number): Box | null {
 }
 
 function placeTags(streams: Stream[], tags: ConfluenceTag[], camZ: number): Anchor[] {
-  const appear = [44, 52, 61, 67, 79, 90, 96, 100];
-  const targets = [1050, 1600, 2200, 2900, 3600, 4300, 5000, 5600];
+  const appear = [36, 44, 52, 60, 68, 76, 84, 92, 100, 108, 116, 124];
+  const targets = [600, 1000, 1450, 1900, 2400, 2950, 3550, 4200, 4800, 5400];
   const camX = 110;
+  const evalCamZ = Math.min(camZ, 4200);
   const candidates: { s: Stream; i: number; zp: number; box: Box }[] = [];
   streams.forEach((st, si) => {
     if (si === 1) return; // the close-up stream mostly leaves the frame
     for (let i = 4; i < st.xs.length - 4; i += 4) {
-      const box = tagBox(st.xs[i], st.zs[i], camX, camZ);
+      const box = tagBox(st.xs[i], st.zs[i], camX, evalCamZ);
       if (!box) continue;
-      if (box.x0 < 60 || box.x1 > FRAME_W - 40) continue;
-      if (reachFrame(st, st.cum[i]) > 92) continue;
+      if (box.x0 < 40 || box.x1 > FRAME_W - 20) continue;
+      if (reachFrame(st, st.cum[i]) > 155) continue;
       if (NO_GO.some((b) => hit(b, box, 0))) continue;
-      candidates.push({ s: st, i, zp: st.zs[i] - camZ, box });
+      candidates.push({ s: st, i, zp: st.zs[i] - evalCamZ, box });
     }
   });
-  const chosen: typeof candidates = [];
+  const chosen: ((typeof candidates)[number] & { tagIdx: number })[] = [];
   for (let k = 0; k < Math.min(tags.length, targets.length); k++) {
     let best: (typeof candidates)[number] | null = null;
     let bestScore = Infinity;
     for (const c of candidates) {
-      if (chosen.some((o) => o.s === c.s && Math.abs(o.i - c.i) < 60)) continue;
-      if (chosen.some((o) => hit(o.box, c.box))) continue;
+      if (chosen.some((o) => o.s === c.s && Math.abs(o.i - c.i) < 30)) continue;
+      if (chosen.some((o) => hit(o.box, c.box, 8))) continue;
       const score = Math.abs(c.zp - targets[k]);
       if (score < bestScore) {
         bestScore = score;
         best = c;
       }
     }
-    if (!best || bestScore > 900) continue;
-    chosen.push(best);
+    if (!best) continue;
+    chosen.push({ ...best, tagIdx: k });
   }
-  return chosen.map(({ s: st, i }, k) => ({
+  return chosen.map(({ s: st, i, tagIdx }) => ({
     x: st.xs[i],
     z: st.zs[i],
-    appear: Math.max(appear[k], reachFrame(st, st.cum[i]) + 2),
-    tag: tags[k],
+    appear: Math.max(appear[tagIdx] ?? 100, reachFrame(st, st.cum[i]) + 2),
+    tag: tags[tagIdx],
   }));
 }
 
@@ -819,7 +821,7 @@ export default function DataConfluenceHero({
         const fade = clamp(1 - (zp - 3800) / 3000, 0.4, 1);
         const pin = 9 * sc;
         const capX = gx - 14 * sc;
-        if (capX * scale + offX < 8 || (capX + capsuleW * sc) * scale + offX > W - 8) continue;
+        if ((capX + capsuleW * sc) * scale + offX < 0 || capX * scale + offX > W) continue;
 
         mid.globalAlpha = fade;
         mid.fillStyle = a.tag.color ?? palette.pulse;
@@ -877,12 +879,18 @@ export default function DataConfluenceHero({
     let last = 0;
     let visible = true;
     const end = INTRO + 30;
+    const LOOP_FRAMES = INTRO + 180;
+    const FADE_OUT = 30;
 
     const tick = (now: number) => {
       const dt = last ? Math.min(now - last, 50) : 16;
       last = now;
-      frame += (dt / 1000) * 30;
+      frame = (frame + (dt / 1000) * 30) % LOOP_FRAMES;
       draw(frame);
+      const fadeOut = frame > LOOP_FRAMES - FADE_OUT ? 1 - smooth(LOOP_FRAMES - FADE_OUT, LOOP_FRAMES, frame) : 1;
+      for (const c of canvases) {
+        c!.style.opacity = String(fadeOut);
+      }
       raf = requestAnimationFrame(tick);
     };
     const start = () => {
@@ -929,10 +937,32 @@ export default function DataConfluenceHero({
   }, [streams, anchors, ground, contours]);
 
   const words = titleLines.map((line) => line.split(" "));
-  let wordIndex = 0;
+  const descWords = description.split(" ");
   const rise = (i: number, extra = 0): CSSProperties => ({
     transitionDelay: `${i * 70 + extra}ms`,
   });
+
+  useEffect(() => {
+    if (!revealed || !rootRef.current) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const ctx = gsap.context(() => {
+      if (reduced) {
+        gsap.set("[data-split-char], [data-split-word]", { yPercent: 0, opacity: 1 });
+        return;
+      }
+      gsap.fromTo(
+        "[data-split-char]",
+        { yPercent: 115, opacity: 0 },
+        { yPercent: 0, opacity: 1, duration: 0.75, stagger: 0.025, ease: "power3.out" }
+      );
+      gsap.fromTo(
+        "[data-split-word]",
+        { yPercent: 110, opacity: 0 },
+        { yPercent: 0, opacity: 1, duration: 0.6, stagger: 0.018, delay: 0.25, ease: "power3.out" }
+      );
+    }, rootRef);
+    return () => ctx.revert();
+  }, [revealed, titleLines[0], titleLines[1], description]);
 
   return (
     <section
@@ -970,18 +1000,22 @@ export default function DataConfluenceHero({
         }}
       />
 
-      <div className="relative z-10 flex w-full flex-col px-6 pt-[clamp(1.25rem,3vh,2.25rem)] pb-[clamp(2rem,5vh,3.5rem)] sm:px-10 lg:px-16">
+      <div className="relative z-10 flex w-full flex-col px-4 pt-[clamp(1rem,3vh,2.25rem)] pb-[clamp(1.75rem,5vh,3.5rem)] sm:px-10 lg:px-16">
         {logo && (
-          <div className="flex w-full items-center justify-between">
+          <div className="flex w-full items-center justify-between gap-3">
             <a
               href={logo.href ?? "/"}
-              className="inline-flex items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="inline-flex shrink-0 items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              <img src={logo.src} alt={logo.alt} className="h-[120px] w-[120px] object-contain" />
+              <img
+                src={logo.src}
+                alt={logo.alt}
+                className="h-16 w-16 object-contain sm:h-24 sm:w-24 lg:h-[120px] lg:w-[120px]"
+              />
             </a>
             <a
               href={primaryAction.href}
-              className="inline-flex h-10 items-center rounded-full bg-primary px-5 text-sm font-normal text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-full bg-primary px-4 text-xs font-normal text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-5 sm:text-sm"
             >
               {primaryAction.label}
             </a>
@@ -996,44 +1030,54 @@ export default function DataConfluenceHero({
           >
             {eyebrow}
           </p>
-          <h1 className="text-[clamp(3.25rem,7.5vw,120px)] leading-[0.95] font-normal tracking-[-0.035em] text-balance">
+          <h1
+            aria-label={titleLines.join(" ")}
+            className="text-[clamp(2.35rem,9vw,120px)] leading-[0.95] font-normal tracking-[-0.035em] text-balance"
+          >
             {words.map((line, li) => (
-              <span key={li} className={li === 1 ? "block text-[color:var(--dch-ink)]" : "block"}>
-                {line.map((word, wi) => {
-                  const i = wordIndex++;
-                  return (
-                    <span key={wi} className="inline-block overflow-hidden pb-[0.08em] align-bottom">
-                      <span
-                        className={`inline-block transition-[opacity,transform] duration-[900ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                          revealed ? "translate-y-0 opacity-100" : "translate-y-[0.9em] opacity-0"
-                        }`}
-                        style={rise(i)}
-                      >
-                        {word}
+              <span key={li} aria-hidden="true" className={li === 1 ? "block text-[color:var(--dch-ink)]" : "block"}>
+                {line.map((word, wi) => (
+                  <span key={wi} className="inline-block whitespace-nowrap">
+                    {Array.from(word).map((char, ci) => (
+                      <span key={ci} className="inline-block overflow-hidden pb-[0.08em] align-bottom">
+                        <span
+                          data-split-char=""
+                          className={`inline-block ${revealed ? "" : "translate-y-[115%] opacity-0"}`}
+                        >
+                          {char}
+                        </span>
                       </span>
-                      {wi < line.length - 1 ? "\u00a0" : null}
-                    </span>
-                  );
-                })}
+                    ))}
+                    {wi < line.length - 1 ? "\u00a0" : null}
+                  </span>
+                ))}
               </span>
             ))}
           </h1>
         </div>
 
         <div className="mt-auto pt-8">
-          <p
-            className={`max-w-[30rem] text-base leading-relaxed font-normal text-muted-foreground transition-[opacity,transform] duration-700 ease-out sm:text-lg ${
-              revealed ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0"
-            }`}
-            style={rise(wordIndex, 250)}
-          >
-            {description}
+          <p className="max-w-[30rem] text-base leading-relaxed font-normal text-muted-foreground sm:text-lg">
+            <span className="sr-only">{description}</span>
+            <span aria-hidden="true">
+              {descWords.map((word, wi) => (
+                <span key={wi} className="inline-block overflow-hidden align-bottom">
+                  <span
+                    data-split-word=""
+                    className={`inline-block ${revealed ? "" : "translate-y-[110%] opacity-0"}`}
+                  >
+                    {word}
+                  </span>
+                  {wi < descWords.length - 1 ? "\u00a0" : null}
+                </span>
+              ))}
+            </span>
           </p>
           <div
             className={`mt-8 flex flex-wrap items-center gap-3 transition-[opacity,transform] duration-700 ease-out ${
               revealed ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0"
             }`}
-            style={rise(wordIndex, 380)}
+            style={rise(2, 380)}
           >
             <a
               href={primaryAction.href}
@@ -1055,7 +1099,7 @@ export default function DataConfluenceHero({
               className={`mt-3 text-xs font-normal tracking-wide text-foreground/75 transition-[opacity,transform] duration-700 ease-out sm:text-sm ${
                 revealed ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"
               }`}
-              style={rise(wordIndex, 460)}
+              style={rise(3, 460)}
             >
               {ctaHint}
             </p>
